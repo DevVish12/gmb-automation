@@ -11,9 +11,9 @@ import type { IconName } from './icons.tsx'
  * honest dry-run state. The existing .jsx pages render inside it via
  * <Outlet />; no page was migrated yet (that is Phase 3).
  *
- * Sidebar: 2 top-level items (Dashboard, Clients) + collapsible groups.
- * With every group collapsed only 7 rows show (Dashboard, Clients, 4
- * group headers, Admin for super admins) — under the 12-item cap. The
+ * Sidebar: 3 top-level items (Dashboard, Clients, Approvals) + collapsible groups.
+ * With every group collapsed only 8 rows show (Dashboard, Clients,
+ * Approvals, 4 group headers, Admin for super admins) — under the 12-item cap. The
  * group holding the active page opens automatically. Every item has a
  * DISTINCT icon (see components/icons.tsx).
  */
@@ -34,6 +34,10 @@ interface NavGroup {
 const TOP_ITEMS: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/clients', label: 'Clients', icon: 'clients' },
+  // Phase 3 Group A: Approvals inbox — top-level (not buried in Publish)
+  // so waiting work is one click away. 3 top-level + 4 group headers
+  // (+ Admin) = 8 rows collapsed, still under the 12-item cap.
+  { to: '/approvals', label: 'Approvals', icon: 'approvals' },
 ]
 
 const GROUPS: NavGroup[] = [

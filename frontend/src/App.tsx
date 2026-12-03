@@ -5,9 +5,11 @@ import type { Operator } from './api/client'
 import { ClientProvider } from './context/ClientContext'
 import { Layout } from './components/Layout'
 import { Loading } from './components/shared'
-// Existing pages stay .jsx until Phase 3 migrates them.
+// Phase 3 Group A migrated pages (TypeScript).
 import Dashboard from './pages/Dashboard'
 import Clients from './pages/Clients'
+import Approvals from './pages/Approvals'
+// Existing pages stay .jsx until Phase 3 migrates them.
 import Audit from './pages/Audit'
 import Keywords from './pages/Keywords'
 import Optimizations from './pages/Optimizations'
@@ -48,6 +50,7 @@ export default function App() {
             <Route element={<Layout user={user} />}>
               <Route path="/" element={<Dashboard />} />
               <Route path="/clients" element={<Clients />} />
+              <Route path="/approvals" element={<Approvals />} />
               <Route path="/audit" element={<Audit />} />
               <Route path="/keywords" element={<Keywords />} />
               <Route path="/optimization" element={<Optimizations />} />

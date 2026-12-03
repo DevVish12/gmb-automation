@@ -526,7 +526,11 @@ class Tracker:
                 "posts": count(
                     f"SELECT COUNT(*) FROM posts WHERE status='draft' AND requires_approval=1{filt}", args),
                 "replies": count(
-                    f"SELECT COUNT(*) FROM reviews WHERE reply_status='draft'{filt}", args),
+                    # Reviews needing a reply: a draft waiting for approval,
+                    # OR no reply at all (reply_status 'none' + nothing sent
+                    # on Google). Reviews already replied to on Google
+                    # (has_reply=1) are NOT waiting, even with status 'none'.
+                    f"SELECT COUNT(*) FROM reviews WHERE reply_status IN ('draft','none') AND has_reply=0{filt}", args),
                 "media": count(
                     f"SELECT COUNT(*) FROM media WHERE status='planned'{filt}", args),
                 "qa": count(

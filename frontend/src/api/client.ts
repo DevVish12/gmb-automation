@@ -48,6 +48,8 @@ export interface AuthMeResponse {
 export interface StatusResponse {
   ok: boolean
   dry_run: boolean
+  /** False when a super admin closed self-registration (invite-only). */
+  registration_open?: boolean
   pending?: { posts: number; replies: number; media: number; qa: number }
   pending_total?: number
   task?: string | null
@@ -95,6 +97,91 @@ export interface TrackerResponse {
   ok: boolean
   activities: Activity[]
   statuses: string[]
+}
+
+/** A draft/approved/scheduled post in the content queue. */
+export interface QueuePost {
+  id: number
+  client_slug: string
+  topic: string
+  summary?: string
+  status: 'draft' | 'approved' | 'scheduled' | 'published' | 'failed' | string
+  requires_approval?: number
+  post_type?: string
+  keyword?: string
+  scheduled_date?: string
+  [key: string]: unknown
+}
+
+export interface QueueResponse {
+  ok: boolean
+  posts: QueuePost[]
+}
+
+/** A Google review with its drafted reply state. */
+export interface ReviewItem {
+  review_name: string
+  client_slug: string
+  reviewer?: string
+  stars?: number
+  text?: string
+  reply_text?: string
+  reply_status?: 'none' | 'draft' | 'sent' | string
+  needs_human?: number
+  update_time?: string
+  create_time?: string
+  [key: string]: unknown
+}
+
+export interface ReviewsResponse {
+  ok: boolean
+  reviews: ReviewItem[]
+  last_check?: string | null
+}
+
+/** A planned media item (photo/video waiting for approval/publish). */
+export interface MediaItem {
+  id: number
+  client_slug: string
+  kind?: string
+  note?: string
+  caption?: string
+  file_url?: string
+  status?: 'planned' | 'published' | string
+  scheduled_date?: string
+  visual_category?: string
+  [key: string]: unknown
+}
+
+export interface MediaResponse {
+  ok: boolean
+  items: MediaItem[]
+}
+
+/** A creative brief with its QA checklist state. */
+export interface Creative {
+  id: number
+  client_slug: string
+  topic?: string
+  headline?: string
+  keyword?: string
+  status?: string
+  qa_status?: 'pending' | 'passed' | string
+  qa_json?: string
+  post_id?: number
+  [key: string]: unknown
+}
+
+export interface CreativesResponse {
+  ok: boolean
+  creatives: Creative[]
+  qa_items?: [string, string][]
+}
+
+/** Super-admin-only registration switch (invite-only). */
+export interface RegistrationResponse {
+  ok: boolean
+  allow_registration: boolean
 }
 
 /** Fallback for endpoints whose exact shape is not typed yet. */
@@ -158,6 +245,22 @@ export const apiClient = {
 
   /** App settings (posting defaults, scheduler, integrations). */
   getSettings: () => req<ApiResponse>('GET', '/settings'),
+
+  /** Super-admin-only: open/close self-registration (invite-only). */
+  setRegistration: (allow: boolean) =>
+    req<RegistrationResponse>('POST', '/settings/registration', { allow_registration: allow }),
+
+  /** Content queue for one client (all posts; filter client-side). */
+  getQueue: (slug: string) => req<QueueResponse>('GET', `/queue/${slug}`),
+
+  /** Reviews for one client (pending replies by default). */
+  getReviews: (slug: string) => req<ReviewsResponse>('GET', `/reviews/${slug}`),
+
+  /** Planned media items for one client. */
+  getMedia: (slug: string) => req<MediaResponse>('GET', `/media/${slug}`),
+
+  /** Creative briefs + QA checklist for one client. */
+  getCreatives: (slug: string) => req<CreativesResponse>('GET', `/creatives/${slug}`),
 
   /** Sign out (clears the server session). */
   logout: () => req<ApiResponse>('POST', '/auth/logout'),

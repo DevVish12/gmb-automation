@@ -48,6 +48,19 @@ def eff_dry_run() -> bool:
     return tracker.kv_get("dry_run", str(bool((CFG["safety"]).get("dry_run", True)))) == "True"
 
 
+def registration_open() -> bool:
+    """Is self-registration open? The FIRST account on a fresh server is
+    always allowed (bootstrap — it becomes super admin). After that, only
+    a super admin can open/close registration via
+    POST /api/settings/registration; the flag lives in the kv store
+    (default open, so existing installs keep working until an admin
+    closes it). The register endpoint enforces this server-side — the
+    Login page only reads it to hide the form."""
+    if len(tracker.list_operators()) == 0:
+        return True
+    return tracker.kv_get("allow_registration", "True") == "True"
+
+
 tracker = Tracker(str(BASE_DIR / CFG["app"].get("db_path", "gmb_automation.db")))
 
 # pehli boot: config se seed clients
@@ -210,7 +223,8 @@ def api_status():
     op = current_operator()
     if not op:
         # Deploy health check + public liveness: sirf ok+dry_run, koi client data nahi.
-        return jsonify({"ok": True, "dry_run": eff_dry_run()})
+        return jsonify({"ok": True, "dry_run": eff_dry_run(),
+                        "registration_open": registration_open()})
     slugs = [c["slug"] for c in visible_clients(op)]
     counts = {"posts": 0, "replies": 0, "media": 0, "qa": 0}
     for s in slugs:
@@ -220,6 +234,7 @@ def api_status():
     return jsonify({
         "ok": True,
         "dry_run": eff_dry_run(),
+        "registration_open": registration_open(),
         "pending": counts,
         "pending_total": sum(counts.values()),
         "task": state["task"],
@@ -367,6 +382,9 @@ def api_auth_register():
     if tracker.get_operator_by_email(email):
         return err("Ye email pehle se registered hai", 400)
     is_first = len(tracker.list_operators()) == 0
+    if not is_first and not registration_open():
+        # Server-side gate: invite-only when a super admin closed it.
+        return err("Registration is closed — ask a super admin for an invite", 403)
     role = "super_admin" if is_first else "operator"
     oid = tracker.create_operator(email, name or email.split("@")[0],
                                   generate_password_hash(password), role)
@@ -1600,6 +1618,24 @@ def api_settings_set():
     log.warning("dry_run forced to True by production safety guard (locked)")
     return jsonify({"ok": True, "dry_run": True, "locked": True,
                     "reason": "Dry-run is locked ON. It cannot be switched off from Settings — see the Go Live checklist."})
+
+
+@app.route("/api/settings/registration", methods=["POST"])
+def api_settings_registration():
+    """Super admin only: open or close self-registration (invite-only
+    switch). Stored in the kv store as `allow_registration`. The first
+    account on a fresh server is always allowed (bootstrap) — this
+    switch only gates registrations after that. The register endpoint
+    enforces it server-side; the Login page only reads it."""
+    op = current_operator()
+    if not op or op.get("role") != "super_admin":
+        return err("Super admin only", 403)
+    d = jdata()
+    val = bool(d.get("allow_registration"))
+    tracker.kv_set("allow_registration", "True" if val else "False")
+    log.warning("registration %s by super admin %s",
+                "opened" if val else "closed", op.get("email"))
+    return jsonify({"ok": True, "allow_registration": val})
 
 
 @app.route("/api/demo/seed", methods=["POST"])
