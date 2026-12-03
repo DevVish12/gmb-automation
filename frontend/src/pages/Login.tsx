@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import { Alert } from '../components/shared'
 
@@ -15,7 +15,10 @@ type Tab = 'login' | 'register'
  * account on a fresh server is always allowed (it becomes super admin).
  */
 export default function Login() {
-  const [tab, setTab] = useState<Tab>('login')
+  // Landing page CTAs link here with ?tab=register so "Try the free demo"
+  // opens the register form directly. No other behaviour change.
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'register' ? 'register' : 'login')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -62,6 +65,9 @@ export default function Login() {
 
   return (
     <div className="login-page">
+      <Link className="login-back" to="/">
+        ← Back to home
+      </Link>
       <div className="login-brand">
         <span className="login-logo">G</span>
         <h1>GMB Automation</h1>

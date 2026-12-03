@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { apiClient } from './api/client'
 import type { Operator } from './api/client'
 import { ClientProvider } from './context/ClientContext'
@@ -30,6 +30,9 @@ import Help from './pages/Help'
 import Admin from './pages/Admin'
 import GoLive from './pages/GoLive'
 import Login from './pages/Login'
+// Public landing page — the root `/` for LOGGED-OUT visitors (Briefcase-style
+// branding page). Logged-in users still land on the Dashboard at `/`.
+import Landing from './pages/Landing'
 // Public legal pages — no login needed (Google OAuth "Publish app" needs
 // a homepage URL + a privacy policy URL). They sit OUTSIDE the auth gate
 // below, so they render before the auth check resolves.
@@ -54,7 +57,11 @@ export default function App() {
         {user === null ? (
           <Route path="*" element={<Loading />} />
         ) : user === false ? (
-          <Route path="*" element={<Login />} />
+          <>
+            <Route path="/" element={<Landing />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </>
         ) : (
           <Route
             element={
@@ -64,6 +71,8 @@ export default function App() {
             }
           >
             <Route path="/" element={<Dashboard />} />
+            {/* Logged-in users never need the login page. */}
+            <Route path="/login" element={<Navigate to="/" replace />} />
             <Route path="/clients" element={<Clients />} />
             <Route path="/approvals" element={<Approvals />} />
             <Route path="/audit" element={<Audit />} />

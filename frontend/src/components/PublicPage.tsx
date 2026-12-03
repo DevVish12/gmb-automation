@@ -30,7 +30,7 @@ export function PublicPage({
         {children}
       </main>
       <footer className="public-foot">
-        <Link to="/">← Back to sign in</Link>
+        <Link to="/login">← Back to sign in</Link>
         <span>Questions? Contact Vishal — vishalrajput15817@gmail.com</span>
       </footer>
     </div>
