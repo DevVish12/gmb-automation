@@ -11,16 +11,6 @@ export default function Settings() {
   const load = () => api.get('/settings').then(setS).catch((e) => setErr(e.message))
   useEffect(() => { load() }, [])
 
-  const setDryRun = async (val) => {
-    setErr(''); setOk('')
-    try {
-      if (!val && !window.confirm('Turn OFF dry-run? From now on, approved posts, review replies and media uploads will go LIVE to Google. Only do this after the live setup is complete (see Help & Setup).')) return
-      await api.post('/settings', { dry_run: val })
-      setOk(val ? 'Dry-run ON — nothing will publish to Google.' : 'Dry-run OFF — publishing is LIVE.')
-      load()
-    } catch (e) { setErr(e.message) }
-  }
-
   const toggleAuto = async (c, val) => {
     setErr(''); setOk('')
     try {
@@ -56,14 +46,11 @@ export default function Settings() {
 
       <div className="card">
         <h3>Safety <span className="sub">These protect your clients' public Google profiles</span></h3>
-        <label className="checkbox-row" style={{ fontSize: 15, fontWeight: 600 }}>
-          <input type="checkbox" checked={s.dry_run} onChange={(e) => setDryRun(e.target.checked)} style={{ width: 20, height: 20 }} />
-          Dry-run mode {s.dry_run ? <Badge value="ON" tone="amber" /> : <Badge value="OFF — LIVE" tone="red" />}
-        </label>
+        <p style={{ fontSize: 15, fontWeight: 600, margin: '0 0 8px' }}>
+          Dry-run mode <Badge value="LOCKED ON" tone="amber" />
+        </p>
         <p className="muted" style={{ fontSize: 13, margin: '8px 0 0' }}>
-          {s.dry_run
-            ? 'ON: the platform prepares everything — drafts, schedules, reply text — but never touches Google. Safe for demos and testing.'
-            : 'OFF: approved posts, review replies and media uploads publish to Google for real. Keep this ON until the live setup (Help & Setup) is fully complete.'}
+          Locked ON: the platform prepares everything — drafts, schedules, reply text — but never touches Google. There is no switch to turn it off; that is on purpose, so nothing can publish by mistake. See the <Link to="/go-live">Go Live checklist</Link> for what must be true before live publishing.
         </p>
       </div>
 
@@ -74,7 +61,7 @@ export default function Settings() {
           <tbody>
             <tr>
               <td><strong>Google Business Profile API</strong></td>
-              <td>{s.dry_run ? <Badge value="Dry-run" tone="amber" /> : <Badge value="Live" tone="green" />}</td>
+              <td><Badge value="Dry-run" tone="amber" /></td>
               <td className="muted">Publishing posts, review replies, photo uploads, live audits &amp; performance data. Needs the <Link to="/help">live setup</Link>.</td>
             </tr>
             <tr>
@@ -123,6 +110,9 @@ export default function Settings() {
             ))}
           </tbody>
         </table></div>
+        <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>
+          Green “Connected” means the tool can READ from Google (profile, performance data where available) — it does NOT mean it can publish. While dry-run is ON, auto-publish ON for a client still publishes nothing.
+        </p>
       </div>
     </>
   )
