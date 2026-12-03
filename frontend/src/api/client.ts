@@ -110,6 +110,13 @@ export interface QueuePost {
   post_type?: string
   keyword?: string
   scheduled_date?: string
+  cta_url?: string
+  topic_type?: string
+  cta_type?: string
+  intent?: string
+  problem?: string
+  offer_details?: string
+  creative_id?: number
   [key: string]: unknown
 }
 
@@ -165,6 +172,11 @@ export interface Creative {
   topic?: string
   headline?: string
   keyword?: string
+  supporting_text?: string
+  cta?: string
+  brand_notes?: string
+  visual_concept?: string
+  offer_info?: string
   status?: string
   qa_status?: 'pending' | 'passed' | string
   qa_json?: string
@@ -182,6 +194,39 @@ export interface CreativesResponse {
 export interface RegistrationResponse {
   ok: boolean
   allow_registration: boolean
+}
+
+/** One planned post slot in the content calendar (month view). */
+export interface CalendarSlot {
+  week?: number
+  date?: string
+  scheduled_date?: string
+  post_type?: string
+  topic?: string
+  keyword?: string
+  headline?: string
+  description_status?: string
+  creative_status?: string
+  approval_status?: string
+  publishing_status?: string
+  [key: string]: unknown
+}
+
+export interface CalendarResponse {
+  ok: boolean
+  slots: CalendarSlot[]
+  year?: number
+  month?: number
+}
+
+export interface CalendarGenerateResponse {
+  ok: boolean
+  slots: CalendarSlot[]
+}
+
+export interface CalendarQueueResponse {
+  ok: boolean
+  queued: number
 }
 
 /** Fallback for endpoints whose exact shape is not typed yet. */
@@ -253,6 +298,33 @@ export const apiClient = {
   /** Content queue for one client (all posts; filter client-side). */
   getQueue: (slug: string) => req<QueueResponse>('GET', `/queue/${slug}`),
 
+  /** Update one queued post (edit modal fields). */
+  updateQueuePost: (slug: string, id: number, body: Record<string, unknown>) =>
+    req<ApiResponse>('PATCH', `/queue/${slug}/${id}`, body),
+
+  /** Approve a draft post (approval gate — no publish happens here). */
+  approvePost: (slug: string, id: number) => req<ApiResponse>('POST', `/queue/${slug}/${id}/approve`),
+
+  /** Schedule an approved/draft post for a date. */
+  schedulePost: (slug: string, id: number, scheduledDate: string) =>
+    req<ApiResponse>('POST', `/queue/${slug}/${id}/schedule`, { scheduled_date: scheduledDate }),
+
+  /** Publish now — backend enforces dry-run + approval + connection guards. */
+  publishPost: (slug: string, id: number) => req<ApiResponse>('POST', `/queue/${slug}/${id}/publish`),
+
+  /** Delete one queued post. */
+  deleteQueuePost: (slug: string, id: number) => req<ApiResponse>('DELETE', `/queue/${slug}/${id}`),
+
+  /** Content calendar slots for one client (month view). */
+  getCalendar: (slug: string) => req<CalendarResponse>('GET', `/calendar/${slug}`),
+
+  /** Generate a month of calendar slots from keywords + content mix. */
+  generateCalendar: (slug: string, year: number, month: number) =>
+    req<CalendarGenerateResponse>('POST', `/calendar/${slug}/generate`, { year, month }),
+
+  /** Queue all generated slots as drafts in the content queue. */
+  queueCalendar: (slug: string) => req<CalendarQueueResponse>('POST', `/calendar/${slug}/queue`),
+
   /** Reviews for one client (pending replies by default). */
   getReviews: (slug: string) => req<ReviewsResponse>('GET', `/reviews/${slug}`),
 
@@ -261,6 +333,21 @@ export const apiClient = {
 
   /** Creative briefs + QA checklist for one client. */
   getCreatives: (slug: string) => req<CreativesResponse>('GET', `/creatives/${slug}`),
+
+  /** Add a creative brief (manual form). */
+  addCreative: (slug: string, body: Record<string, unknown>) =>
+    req<ApiResponse>('POST', `/creatives/${slug}`, body),
+
+  /** Generate a brief from a queued post (links the brief to the post). */
+  creativeFromPost: (slug: string, postId: number) =>
+    req<ApiResponse>('POST', `/creatives/${slug}/from-post/${postId}`),
+
+  /** Update a creative brief (edit modal, QA save, status change). */
+  updateCreative: (slug: string, id: number, body: Record<string, unknown>) =>
+    req<ApiResponse>('PATCH', `/creatives/${slug}/${id}`, body),
+
+  /** Delete a creative brief. */
+  deleteCreative: (slug: string, id: number) => req<ApiResponse>('DELETE', `/creatives/${slug}/${id}`),
 
   /** Sign out (clears the server session). */
   logout: () => req<ApiResponse>('POST', '/auth/logout'),

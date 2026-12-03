@@ -53,10 +53,11 @@ const GROUPS: NavGroup[] = [
   {
     id: 'publish',
     label: 'Publish',
+    // Real flow order: calendar → brief/QA → approve/schedule/publish.
     items: [
       { to: '/calendar', label: 'Content Calendar', icon: 'calendar' },
-      { to: '/queue', label: 'Content Queue', icon: 'queue' },
       { to: '/creatives', label: 'Creative Briefs', icon: 'creatives' },
+      { to: '/queue', label: 'Content Queue', icon: 'queue' },
       { to: '/reviews', label: 'Reviews', icon: 'reviews' },
       { to: '/media', label: 'Photos & Videos', icon: 'media' },
     ],
