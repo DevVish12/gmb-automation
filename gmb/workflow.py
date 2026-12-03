@@ -240,7 +240,12 @@ def brief_from_post(post, client):
 # ---------- pipeline (Section 10) ----------
 
 def pipeline_status(tracker, slug, dry_run=False):
-    """17 pipeline stages + next cycle — har stage real data se derive hota hai."""
+    """17 pipeline stages + next cycle = 18 entries — har stage real data se derive hota hai.
+
+    The PDF workflow lists 17 stages (Onboarding ... Reporting). The 18th
+    entry, "Next Optimization Cycle", is not a PDF stage — it is the
+    cycle-restart marker, shown as in-progress once a report exists.
+    """
     stages = []
 
     def add(key, title, state, detail):
