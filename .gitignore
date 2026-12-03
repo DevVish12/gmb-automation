@@ -13,3 +13,6 @@ __pycache__/
 run.log
 node_modules/
 frontend/node_modules/
+
+# Build output — rebuilt on every deploy, never committed
+frontend/dist
