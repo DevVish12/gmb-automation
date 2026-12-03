@@ -591,15 +591,6 @@ def api_disconnect(slug):
     return jsonify({"ok": True})
 
 
-@app.route("/api/logs")
-def api_logs():
-    op = current_operator()
-    if not op or op.get("role") != "super_admin":
-        return err("Super admin only", 403)
-    lines = LOG_FILE.read_text(encoding="utf-8").splitlines()[-150:] if LOG_FILE.exists() else []
-    return jsonify({"ok": True, "lines": lines, "task": state["task"], "error": state["error"]})
-
-
 # ================= AUDIT =================
 AUDIT_FIELDS = ["name", "description", "primary_category", "phone", "website", "city",
                 "secondary_categories", "services", "photos_count", "videos_count",
@@ -1599,10 +1590,16 @@ def api_settings_get():
 
 @app.route("/api/settings", methods=["POST"])
 def api_settings_set():
-    # Production safety: do not allow dashboard settings to disable dry-run.
+    # Production safety: dry-run is LOCKED ON. The dashboard cannot switch
+    # it off — any value sent here is ignored and dry-run stays True.
+    # The lock is reported back (locked: true + reason) so the UI shows
+    # "locked" honestly instead of a fake "Dry-run OFF — publishing is LIVE"
+    # success. Only a code change (after the Go Live checklist is done)
+    # may ever remove this lock.
     tracker.kv_set("dry_run", "True")
-    log.warning("dry_run forced to True by production safety guard")
-    return jsonify({"ok": True, "dry_run": True})
+    log.warning("dry_run forced to True by production safety guard (locked)")
+    return jsonify({"ok": True, "dry_run": True, "locked": True,
+                    "reason": "Dry-run is locked ON. It cannot be switched off from Settings — see the Go Live checklist."})
 
 
 @app.route("/api/demo/seed", methods=["POST"])
