@@ -90,6 +90,18 @@ export interface Activity {
   id: number
   client_slug?: string
   status?: string
+  activity?: string
+  area?: string
+  owner?: string
+  due_date?: string
+  notes?: string
+  keyword?: string
+  topic?: string
+  copy_text?: string
+  creative?: string
+  qa_approval?: string
+  published?: string
+  proof?: string
   [key: string]: unknown
 }
 
@@ -97,6 +109,97 @@ export interface TrackerResponse {
   ok: boolean
   activities: Activity[]
   statuses: string[]
+}
+
+/** One pipeline stage, derived from real work (see gmb/workflow.py). */
+export interface PipelineStage {
+  key: string
+  title: string
+  state: 'done' | 'in-progress' | 'not-started' | string
+  detail: string
+}
+
+export interface PipelineResponse {
+  ok: boolean
+  stages: PipelineStage[]
+  done: number
+  total: number
+}
+
+/** One tracked competitor (manual entry or DataForSEO lookup). */
+export interface Competitor {
+  id: number
+  client_slug: string
+  name: string
+  maps_url?: string
+  rating?: string
+  review_count?: string
+  categories?: string
+  posting_freq?: string
+  notes?: string
+  services?: string
+  offers?: string
+  post_topics?: string
+  source?: 'manual' | 'dataforseo' | string
+  [key: string]: unknown
+}
+
+export interface CompetitorsResponse {
+  ok: boolean
+  competitors: Competitor[]
+  dataforseo_on: boolean
+}
+
+export interface DataForSeoCompetitorsResponse {
+  ok: boolean
+  added: number
+}
+
+/** One compiled client report. */
+export interface ReportItem {
+  id: number
+  client_slug: string
+  period_start?: string
+  period_end?: string
+  created_at?: string
+  sources_json?: string
+  [key: string]: unknown
+}
+
+export interface ReportsResponse {
+  ok: boolean
+  reports: ReportItem[]
+  perf_keys: string[]
+  act_keys: string[]
+}
+
+/** Live 180-day performance totals from Google (read-only). */
+export interface PerformanceStats {
+  impressions: number
+  search_views: number
+  maps_views: number
+  website_clicks: number
+  calls: number
+  directions: number
+}
+
+export interface PerformanceResponse {
+  ok: boolean
+  source?: string
+  period?: { start: string; end: string }
+  days?: number
+  stats: PerformanceStats
+}
+
+export interface CompileReportResponse {
+  ok: boolean
+  id: number
+}
+
+/** Single-client detail (incl. `connected`, used by Reports). */
+export interface ClientDetailResponse {
+  ok: boolean
+  client: Client
 }
 
 /** A draft/approved/scheduled post in the content queue. */
@@ -362,11 +465,24 @@ export const apiClient = {
   getClients: () => req<ClientsResponse>('GET', '/clients'),
 
   /** One client by slug. */
-  getClient: (slug: string) => req<ApiResponse>('GET', `/clients/${slug}`),
+  getClient: (slug: string) => req<ClientDetailResponse>('GET', `/clients/${slug}`),
 
   /** Activity tracker (all visible clients, or one client via ?client_slug=). */
-  getTracker: (clientSlug?: string) =>
-    req<TrackerResponse>('GET', clientSlug ? `/tracker?client_slug=${clientSlug}` : '/tracker'),
+  getTracker: (clientSlug?: string, status?: string) => {
+    const q = new URLSearchParams()
+    if (clientSlug) q.set('client_slug', clientSlug)
+    if (status) q.set('status', status)
+    const qs = q.toString()
+    return req<TrackerResponse>('GET', qs ? `/tracker?${qs}` : '/tracker')
+  },
+
+  /** Log an activity (starts at status 'Pending'). */
+  addTrackerActivity: (body: Record<string, unknown>) =>
+    req<ApiResponse>('POST', '/tracker', body),
+
+  /** Move an activity to the next allowed status (skips are blocked). */
+  transitionActivity: (id: number, status: string) =>
+    req<ApiResponse>('POST', `/tracker/${id}/transition`, { status }),
 
   /** App settings (posting defaults, scheduler, integrations). */
   getSettings: () => req<ApiResponse>('GET', '/settings'),
@@ -464,6 +580,44 @@ export const apiClient = {
 
   /** Planned media items for one client. */
   getMedia: (slug: string) => req<MediaResponse>('GET', `/media/${slug}`),
+
+  /** Queue a media item (photo/video) for one client. */
+  addMedia: (slug: string, body: Record<string, unknown>) =>
+    req<ApiResponse>('POST', `/media/${slug}`, body),
+
+  /** Upload a queued media item to Google — backend enforces dry-run + URL guards. */
+  publishMedia: (slug: string, id: number) => req<ApiResponse>('POST', `/media/${slug}/${id}/publish`),
+
+  /** Tracked competitors for one client + whether DataForSEO is configured. */
+  getCompetitors: (slug: string) => req<CompetitorsResponse>('GET', `/competitors/${slug}`),
+
+  /** Add a competitor manually. */
+  addCompetitor: (slug: string, body: Record<string, unknown>) =>
+    req<ApiResponse>('POST', `/competitors/${slug}`, body),
+
+  /** Remove a tracked competitor. */
+  deleteCompetitor: (slug: string, id: number) =>
+    req<ApiResponse>('DELETE', `/competitors/${slug}/${id}`),
+
+  /** Find competitors via DataForSEO Maps lookup (needs credentials in Settings). */
+  fetchCompetitorsDataForSeo: (slug: string, keyword: string, location: string) =>
+    req<DataForSeoCompetitorsResponse>('POST', `/competitors/${slug}/dataforseo`, {
+      keyword,
+      location,
+    }),
+
+  /** Compiled reports + perf/activity keys for one client. */
+  getReports: (slug: string) => req<ReportsResponse>('GET', `/reports/${slug}`),
+
+  /** Live 180-day performance from Google (read-only; connected clients only). */
+  getReportPerformance: (slug: string) => req<PerformanceResponse>('GET', `/reports/${slug}/performance`),
+
+  /** Compile a report for a period (manual numbers + optional live pull). */
+  compileReport: (slug: string, body: Record<string, unknown>) =>
+    req<CompileReportResponse>('POST', `/reports/${slug}/compile`, body),
+
+  /** Full pipeline (17 PDF stages + next-cycle marker) for one client. */
+  getPipeline: (slug: string) => req<PipelineResponse>('GET', `/pipeline/${slug}`),
 
   /** Creative briefs + QA checklist for one client. */
   getCreatives: (slug: string) => req<CreativesResponse>('GET', `/creatives/${slug}`),

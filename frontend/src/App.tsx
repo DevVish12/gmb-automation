@@ -18,12 +18,13 @@ import Audit from './pages/Audit'
 import Keywords from './pages/Keywords'
 import Optimizations from './pages/Optimizations'
 import Reviews from './pages/Reviews'
-// Existing pages stay .jsx until Phase 3 migrates them.
+// Phase 3 Group D migrated pages (TypeScript).
 import Media from './pages/Media'
 import Competitors from './pages/Competitors'
 import Reports from './pages/Reports'
 import Tracker from './pages/Tracker'
 import Pipeline from './pages/Pipeline'
+// Existing pages stay .jsx until Phase 3 migrates them.
 import Settings from './pages/Settings'
 import GoLive from './pages/GoLive'
 import Help from './pages/Help'

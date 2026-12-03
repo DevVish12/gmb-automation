@@ -462,3 +462,9 @@ textarea { resize: vertical; min-height: 76px; }
   .seg-label { display: none; }
   .dryrun-pill { display: none; }
 }
+
+/* Phase 3 Group D: section spacing inside cards (replaces inline styles). */
+.card h3.spaced { margin-top: 16px; }
+.grid.below { margin-bottom: 12px; }
+.checkbox-row.spaced { margin: 10px 0; }
+.move-select { min-width: 130px; }

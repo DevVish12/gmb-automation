@@ -103,7 +103,7 @@ export default function Audit() {
     setResult(null)
     apiClient
       .getClient(slug)
-      .then((c) => setClient((c.client as Client | undefined) ?? null))
+      .then((c) => setClient(c.client ?? null))
       .catch((e) => setErr(e instanceof Error ? e.message : 'Could not load client'))
     apiClient
       .getAudit(slug)
