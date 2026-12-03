@@ -477,6 +477,19 @@ textarea { resize: vertical; min-height: 76px; }
   .dryrun-pill { display: none; }
 }
 
+/* ---------- public legal pages (no login needed) ---------- */
+.public-page { max-width: 760px; margin: 0 auto; padding: 32px 20px 48px; }
+.public-brand { display: flex; align-items: center; gap: 11px; margin-bottom: 24px; }
+.public-brand strong { display: block; font-size: 15px; }
+.public-brand span { font-size: 12px; color: var(--muted); }
+.public-doc h2 { margin: 0 0 4px; font-size: 22px; font-weight: 700; }
+.public-doc h3 { margin: 20px 0 6px; font-size: 15.5px; font-weight: 650; }
+.public-doc p, .public-doc li { font-size: 14px; line-height: 1.6; color: var(--text-2); }
+.public-doc ul { padding-left: 20px; margin: 6px 0; }
+.public-doc li { margin-bottom: 6px; }
+.public-foot { display: flex; flex-direction: column; gap: 6px; margin-top: 20px; font-size: 13px; color: var(--muted); }
+.login-legal { text-align: center; margin-top: 16px; font-size: 12.5px; }
+
 /* Phase 3 Group D: section spacing inside cards (replaces inline styles). */
 .card h3.spaced { margin-top: 16px; }
 .grid.below { margin-bottom: 12px; }

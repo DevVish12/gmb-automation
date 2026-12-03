@@ -30,6 +30,11 @@ import Help from './pages/Help'
 import Admin from './pages/Admin'
 import GoLive from './pages/GoLive'
 import Login from './pages/Login'
+// Public legal pages — no login needed (Google OAuth "Publish app" needs
+// a homepage URL + a privacy policy URL). They sit OUTSIDE the auth gate
+// below, so they render before the auth check resolves.
+import PrivacyPolicy from './pages/PrivacyPolicy'
+import Terms from './pages/Terms'
 
 export default function App() {
   const [user, setUser] = useState<Operator | false | null>(null)
@@ -43,37 +48,43 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      {user === null ? (
-        <Loading />
-      ) : user === false ? (
-        <Login />
-      ) : (
-        <ClientProvider>
-          <Routes>
-            <Route element={<Layout user={user} />}>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/clients" element={<Clients />} />
-              <Route path="/approvals" element={<Approvals />} />
-              <Route path="/audit" element={<Audit />} />
-              <Route path="/keywords" element={<Keywords />} />
-              <Route path="/optimization" element={<Optimizations />} />
-              <Route path="/calendar" element={<Calendar />} />
-              <Route path="/queue" element={<Queue />} />
-              <Route path="/creatives" element={<Creatives />} />
-              <Route path="/reviews" element={<Reviews />} />
-              <Route path="/media" element={<Media />} />
-              <Route path="/competitors" element={<Competitors />} />
-              <Route path="/reports" element={<Reports />} />
-              <Route path="/tracker" element={<Tracker />} />
-              <Route path="/pipeline" element={<Pipeline />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="/go-live" element={<GoLive />} />
-              <Route path="/help" element={<Help />} />
-              <Route path="/admin" element={<Admin />} />
-            </Route>
-          </Routes>
-        </ClientProvider>
-      )}
+      <Routes>
+        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+        <Route path="/terms" element={<Terms />} />
+        {user === null ? (
+          <Route path="*" element={<Loading />} />
+        ) : user === false ? (
+          <Route path="*" element={<Login />} />
+        ) : (
+          <Route
+            element={
+              <ClientProvider>
+                <Layout user={user} />
+              </ClientProvider>
+            }
+          >
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/clients" element={<Clients />} />
+            <Route path="/approvals" element={<Approvals />} />
+            <Route path="/audit" element={<Audit />} />
+            <Route path="/keywords" element={<Keywords />} />
+            <Route path="/optimization" element={<Optimizations />} />
+            <Route path="/calendar" element={<Calendar />} />
+            <Route path="/queue" element={<Queue />} />
+            <Route path="/creatives" element={<Creatives />} />
+            <Route path="/reviews" element={<Reviews />} />
+            <Route path="/media" element={<Media />} />
+            <Route path="/competitors" element={<Competitors />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/tracker" element={<Tracker />} />
+            <Route path="/pipeline" element={<Pipeline />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/go-live" element={<GoLive />} />
+            <Route path="/help" element={<Help />} />
+            <Route path="/admin" element={<Admin />} />
+          </Route>
+        )}
+      </Routes>
     </BrowserRouter>
   )
 }

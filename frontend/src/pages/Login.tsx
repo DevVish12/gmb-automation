@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import { Alert } from '../components/shared'
 
@@ -136,6 +137,11 @@ export default function Login() {
           ) : (
             <>No account yet? Registration is closed on this server.</>
           )}
+        </p>
+        <p className="login-legal muted">
+          <Link to="/privacy-policy">Privacy Policy</Link>
+          {' · '}
+          <Link to="/terms">Terms of Service</Link>
         </p>
       </div>
     </div>
