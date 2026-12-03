@@ -635,33 +635,45 @@ def api_audit_run(slug):
     profile = {}
     if mode == "api" and c["connected"] and c.get("location_id"):
         try:
-            from gmb.api import GBPClient
+            from gmb.api import GBPClient, normalize_location_name
             api = GBPClient(auth.load_credentials(slug), dry_run=True)
-            loc_name = f"accounts/{c['account_id']}/locations/{c['location_id']}"
+            # Business Information v1 locations.get needs 'locations/{id}'
+            # only — never 'accounts/{a}/locations/{id}'.
+            loc_name = normalize_location_name(c["location_id"])
             loc = api.get_location(loc_name)
             profile = audit_mod.profile_from_api_location(loc)
-            revs = api.list_reviews(loc_name) or []
-            profile["review_count"] = len(revs)
-            unans = sum(1 for r in revs if not r.get("reviewReply"))
-            profile["unanswered_reviews"] = unans
-            ratings = [reviews_mod._star_num(r.get("starRating")) for r in revs]
-            ratings = [x for x in ratings if x]
-            profile["rating"] = round(sum(ratings) / len(ratings), 1) if ratings else 0
-            try:
-                posts = api.list_local_posts(loc_name) or []
-                from datetime import datetime, timedelta
-                recent = 0
-                for p in posts:
-                    ct = p.get("createTime", "")
-                    try:
-                        dt = datetime.fromisoformat(ct.replace("Z", "+00:00"))
-                        if dt > datetime.now(dt.tzinfo) - timedelta(days=30):
-                            recent += 1
-                    except Exception:
-                        pass
-                profile["posts_last_30d"] = recent
-            except Exception:
-                pass
+            # v4 (reviews/posts) still needs the accounts/ parent — only when
+            # an account id is actually stored. Without it the profile audit
+            # still runs; review/post counts just stay at 0.
+            loc_id = loc_name.rsplit("/", 1)[-1]
+            v4_parent = (
+                f"accounts/{c['account_id'].strip()}/locations/{loc_id}"
+                if (c.get("account_id") or "").strip()
+                else None
+            )
+            if v4_parent:
+                revs = api.list_reviews(v4_parent) or []
+                profile["review_count"] = len(revs)
+                unans = sum(1 for r in revs if not r.get("reviewReply"))
+                profile["unanswered_reviews"] = unans
+                ratings = [reviews_mod._star_num(r.get("starRating")) for r in revs]
+                ratings = [x for x in ratings if x]
+                profile["rating"] = round(sum(ratings) / len(ratings), 1) if ratings else 0
+                try:
+                    posts = api.list_local_posts(v4_parent) or []
+                    from datetime import datetime, timedelta
+                    recent = 0
+                    for p in posts:
+                        ct = p.get("createTime", "")
+                        try:
+                            dt = datetime.fromisoformat(ct.replace("Z", "+00:00"))
+                            if dt > datetime.now(dt.tzinfo) - timedelta(days=30):
+                                recent += 1
+                        except Exception:
+                            pass
+                    profile["posts_last_30d"] = recent
+                except Exception:
+                    pass
             profile["source"] = "Google API (live)"
         except Exception as e:
             state["error"] = f"API audit fail: {e}"

@@ -194,8 +194,12 @@ export default function Queue() {
 
       {shown.length === 0 ? (
         <EmptyState
-          title={`No ${tab} posts`}
-          text="Generate a content calendar and queue it as drafts to get started."
+          title={tab === 'all' ? 'No posts yet' : `No ${tab} posts`}
+          text={
+            tab === 'all'
+              ? 'Generate a content calendar and queue it as drafts to get started.'
+              : 'No posts match this filter.'
+          }
         />
       ) : (
         shown.map((p) => (

@@ -27,6 +27,17 @@ DEFAULT_READ_MASK = (
 MIN_SECONDS_BETWEEN_WRITES = 60
 
 
+def normalize_location_name(value: str) -> str:
+    """Business Information v1 `locations.get` needs just 'locations/{id}'
+    (pattern ^locations/[^/]+$). Stored values arrive in three forms — a bare
+    CID ('9184...'), 'locations/{id}', or 'accounts/{a}/locations/{id}' —
+    so strip any prefix and return 'locations/{id}'."""
+    v = (value or "").strip().strip("/")
+    if "/" in v:
+        v = v.rsplit("/", 1)[-1]
+    return f"locations/{v}"
+
+
 class ApiNotApproved(Exception):
     """Quota 0 / 403 — Basic API Access abhi approve nahi hua."""
 
@@ -102,7 +113,8 @@ class GBPClient:
             self._check_http_error(e)
 
     def get_location(self, location_name: str, read_mask: str = DEFAULT_READ_MASK):
-        """location_name = 'accounts/123/locations/456'"""
+        """location_name = 'locations/456' — Business Information v1 needs
+        the bare locations/ form here, never 'accounts/...'."""
         try:
             return (
                 self.biz.locations().get(name=location_name, readMask=read_mask).execute()

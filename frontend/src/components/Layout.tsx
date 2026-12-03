@@ -255,7 +255,13 @@ export function Layout({ user }: { user: Operator }) {
                     : 'Publishing is enabled for connected clients.'
                 }
               >
-                {dryRun ? 'Dry-run ON — publishing disabled' : 'Live mode'}
+                {dryRun ? (
+                  <>
+                    Dry-run ON <span className="dryrun-pill-sub">— publishing disabled</span>
+                  </>
+                ) : (
+                  'Live mode'
+                )}
               </Link>
             )}
             <div
