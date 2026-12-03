@@ -146,6 +146,87 @@ export interface ReviewsResponse {
   last_check?: string | null
 }
 
+/** One audit finding: current status → issue → recommended action. */
+export interface AuditFinding {
+  area: string
+  current_status: string
+  issue: string
+  action: string
+  priority: 'High' | 'Medium' | 'Low' | string
+  source?: string
+}
+
+export interface AuditResult {
+  score: number
+  grade: string
+  total: number
+  high: number
+  medium: number
+  low: number
+  findings: AuditFinding[]
+  audited_at?: string
+  source?: string
+}
+
+export interface AuditResponse {
+  ok: boolean
+  result: AuditResult | null
+}
+
+export interface AuditRunResponse {
+  ok: boolean
+  result: AuditResult
+}
+
+export interface AuditPushResponse {
+  ok: boolean
+  pushed: number
+}
+
+/** One keyword with its type and profile mapping. */
+export interface Keyword {
+  id: number
+  client_slug: string
+  keyword: string
+  ktype: string
+  mapped_to?: string
+  volume?: string
+  [key: string]: unknown
+}
+
+export interface KeywordsResponse {
+  ok: boolean
+  keywords: Keyword[]
+  dataforseo_on: boolean
+}
+
+export interface DataForSeoResponse {
+  ok: boolean
+  added: number
+}
+
+/** One profile-optimization proposal (category / service / description). */
+export interface Optimization {
+  id: number
+  client_slug: string
+  opt_type: 'category' | 'service' | 'description' | string
+  item_name: string
+  current_value?: string
+  proposed_value: string
+  keywords?: string
+  priority: 'High' | 'Medium' | 'Low' | string
+  status: 'proposed' | 'approved' | 'applied' | 'rejected' | string
+  notes?: string
+  [key: string]: unknown
+}
+
+export interface OptimizationsResponse {
+  ok: boolean
+  optimizations: Optimization[]
+  types?: string[]
+  statuses?: string[]
+}
+
 /** A planned media item (photo/video waiting for approval/publish). */
 export interface MediaItem {
   id: number
@@ -165,8 +246,7 @@ export interface MediaResponse {
   items: MediaItem[]
 }
 
-/** A creative brief with its QA checklist state. */
-export interface Creative {
+/** A creative brief with its QA checklist state. */export interface Creative {
   id: number
   client_slug: string
   topic?: string
@@ -327,6 +407,60 @@ export const apiClient = {
 
   /** Reviews for one client (pending replies by default). */
   getReviews: (slug: string) => req<ReviewsResponse>('GET', `/reviews/${slug}`),
+
+  /** Trigger a review check (polls Google for new reviews). */
+  checkReviews: (slug: string) => req<ApiResponse>('POST', `/reviews/${slug}/check`),
+
+  /** Save a reply draft for one review (by review_name). */
+  saveReviewReply: (slug: string, reviewName: string, replyText: string) =>
+    req<ApiResponse>('PATCH', `/reviews/${slug}`, { review_name: reviewName, reply_text: replyText }),
+
+  /** Send a reply to Google — backend enforces the dry-run guard. */
+  sendReviewReply: (slug: string, reviewName: string, replyText: string) =>
+    req<ApiResponse>('POST', `/reviews/${slug}/send`, { review_name: reviewName, reply_text: replyText }),
+
+  /** Saved audit result for one client (null when never run). */
+  getAudit: (slug: string) => req<AuditResponse>('GET', `/audit/${slug}`),
+
+  /** Run an audit (mode 'manual' with profile fields, or 'api' live). */
+  runAudit: (slug: string, body: Record<string, unknown>) =>
+    req<AuditRunResponse>('POST', `/audit/${slug}`, body),
+
+  /** Push High/Medium findings to the Activity Tracker. */
+  pushAudit: (slug: string) => req<AuditPushResponse>('POST', `/audit/${slug}/push`),
+
+  /** Keywords for one client + whether DataForSEO is configured. */
+  getKeywords: (slug: string) => req<KeywordsResponse>('GET', `/keywords/${slug}`),
+
+  /** Add a keyword. */
+  addKeyword: (slug: string, body: Record<string, unknown>) =>
+    req<ApiResponse>('POST', `/keywords/${slug}`, body),
+
+  /** Update one keyword. */
+  updateKeyword: (slug: string, id: number, body: Record<string, unknown>) =>
+    req<ApiResponse>('PATCH', `/keywords/${slug}/${id}`, body),
+
+  /** Delete one keyword. */
+  deleteKeyword: (slug: string, id: number) => req<ApiResponse>('DELETE', `/keywords/${slug}/${id}`),
+
+  /** Fetch keyword ideas from DataForSEO (needs credentials in Settings). */
+  fetchDataForSeo: (slug: string, seed: string, location: string) =>
+    req<DataForSeoResponse>('POST', `/keywords/${slug}/dataforseo`, { seed, location }),
+
+  /** Optimization proposals for one client. */
+  getOptimizations: (slug: string) => req<OptimizationsResponse>('GET', `/optimizations/${slug}`),
+
+  /** Propose an optimization (status starts as 'proposed'). */
+  addOptimization: (slug: string, body: Record<string, unknown>) =>
+    req<ApiResponse>('POST', `/optimizations/${slug}`, body),
+
+  /** Update an optimization (incl. status moves). */
+  updateOptimization: (slug: string, id: number, body: Record<string, unknown>) =>
+    req<ApiResponse>('PATCH', `/optimizations/${slug}/${id}`, body),
+
+  /** Delete an optimization proposal. */
+  deleteOptimization: (slug: string, id: number) =>
+    req<ApiResponse>('DELETE', `/optimizations/${slug}/${id}`),
 
   /** Planned media items for one client. */
   getMedia: (slug: string) => req<MediaResponse>('GET', `/media/${slug}`),

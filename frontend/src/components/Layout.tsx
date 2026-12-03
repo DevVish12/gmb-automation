@@ -12,8 +12,8 @@ import type { IconName } from './icons.tsx'
  * <Outlet />; no page was migrated yet (that is Phase 3).
  *
  * Sidebar: 3 top-level items (Dashboard, Clients, Approvals) + collapsible groups.
- * With every group collapsed only 8 rows show (Dashboard, Clients,
- * Approvals, 4 group headers, Admin for super admins) — under the 12-item cap. The
+ * With every group collapsed only 7 rows show (Dashboard, Clients,
+ * Approvals, 3 group headers, Admin for super admins) — under the 12-item cap. The
  * group holding the active page opens automatically. Every item has a
  * DISTINCT icon (see components/icons.tsx).
  */
@@ -35,21 +35,12 @@ const TOP_ITEMS: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/clients', label: 'Clients', icon: 'clients' },
   // Phase 3 Group A: Approvals inbox — top-level (not buried in Publish)
-  // so waiting work is one click away. 3 top-level + 4 group headers
-  // (+ Admin) = 8 rows collapsed, still under the 12-item cap.
+  // so waiting work is one click away. 3 top-level + 3 group headers
+  // (+ Admin) = 7 rows collapsed, still under the 12-item cap.
   { to: '/approvals', label: 'Approvals', icon: 'approvals' },
 ]
 
 const GROUPS: NavGroup[] = [
-  {
-    id: 'optimize',
-    label: 'Optimize',
-    items: [
-      { to: '/audit', label: 'Profile Audit', icon: 'audit' },
-      { to: '/keywords', label: 'Keywords', icon: 'keywords' },
-      { to: '/optimization', label: 'Optimization', icon: 'optimization' },
-    ],
-  },
   {
     id: 'publish',
     label: 'Publish',
@@ -65,7 +56,13 @@ const GROUPS: NavGroup[] = [
   {
     id: 'analyze',
     label: 'Analyze',
+    // Phase 3 Group C: the old "Optimize" group is folded in here —
+    // audit / keywords / optimizations are analysis of the profile,
+    // and Competitors (Group D) belongs with them.
     items: [
+      { to: '/audit', label: 'Profile Audit', icon: 'audit' },
+      { to: '/keywords', label: 'Keywords', icon: 'keywords' },
+      { to: '/optimization', label: 'Profile Optimizations', icon: 'optimization' },
       { to: '/competitors', label: 'Competitors', icon: 'competitors' },
       { to: '/reports', label: 'Reports', icon: 'reports' },
       { to: '/tracker', label: 'Activity Tracker', icon: 'tracker' },

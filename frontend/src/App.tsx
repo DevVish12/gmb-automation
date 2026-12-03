@@ -13,11 +13,12 @@ import Approvals from './pages/Approvals'
 import Calendar from './pages/Calendar'
 import Creatives from './pages/Creatives'
 import Queue from './pages/Queue'
-// Existing pages stay .jsx until Phase 3 migrates them.
+// Phase 3 Group C migrated pages (TypeScript).
 import Audit from './pages/Audit'
 import Keywords from './pages/Keywords'
 import Optimizations from './pages/Optimizations'
 import Reviews from './pages/Reviews'
+// Existing pages stay .jsx until Phase 3 migrates them.
 import Media from './pages/Media'
 import Competitors from './pages/Competitors'
 import Reports from './pages/Reports'
