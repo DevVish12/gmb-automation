@@ -9,8 +9,10 @@ export default function Help() {
     <>
       <PageHeader
         title="Help & Setup"
-        subtitle="Everything you need to know — what works today, and the 4 steps to switch on fully automatic publishing."
+        subtitle="Everything you need to know — what works today, and the steps to switch on fully automatic publishing."
       />
+
+      <Alert kind="warn"><strong>Green “Connected” ≠ publishable.</strong> Green Connected means the tool can READ from Google (profile, performance data where available). Publishing needs BOTH: dry-run OFF <em>and</em> GBP Basic Access approval. Dry-run is currently <strong>locked ON</strong> (see the <Link to="/go-live">Go Live checklist</Link>), so even with auto-publish ON for a client, nothing publishes yet.</Alert>
 
       <div className="card">
         <h3>What works right now (manual mode) <span className="sub">No Google approval needed — usable from minute one</span></h3>
@@ -24,7 +26,10 @@ export default function Help() {
             <tr><td><strong>Review replies</strong></td><td><Badge value="Drafts" tone="amber" /> Reply text prepared here, you paste it on Google</td><td><Badge value="Automatic" tone="green" /> New reviews detected hourly, replies sent after your approval</td></tr>
             <tr><td><strong>Photos / videos</strong></td><td><Badge value="Plan" tone="amber" /> Queue planned here, upload manually</td><td><Badge value="Automatic" tone="green" /> Uploads from public URLs</td></tr>
             <tr><td><strong>Competitors</strong></td><td><Badge value="Works" tone="green" /> Track manually</td><td>Same, plus DataForSEO Maps lookup</td></tr>
-            <tr><td><strong>Reports</strong></td><td><Badge value="Works" tone="green" /> Fill numbers manually, compile client-ready report</td><td><Badge value="Automatic" tone="green" /> Performance numbers pulled from Google</td></tr>
+            <tr><td><strong>Optimization</strong></td><td><Badge value="Works" tone="green" /> Proposals for category / services / description — states proposed → approved → applied → rejected</td><td>Same — applied means the operator applied it manually on Google; profile edits are never automatic</td></tr>
+            <tr><td><strong>Creative Briefs</strong></td><td><Badge value="Works" tone="green" /> Brief auto-generated from a post + 12-point QA checklist; QA passes only at 12/12</td><td>Same</td></tr>
+            <tr><td><strong>Pipeline</strong></td><td><Badge value="Works" tone="green" /> The 18 workflow stages with real status per client</td><td>Same</td></tr>
+            <tr><td><strong>Reports</strong></td><td><Badge value="Works" tone="green" /> Fill numbers manually, compile client-ready report — or pull performance numbers live from Google when compiling</td><td><Badge value="Automatic" tone="green" /> Performance numbers pulled from Google. A “Historical performance — live from Google” section (last 180 days) arrives with the next deploy — it is not live yet</td></tr>
           </tbody>
         </table></div>
         <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>
@@ -33,7 +38,7 @@ export default function Help() {
       </div>
 
       <div className="card">
-        <h3>Going live — 4 steps <span className="sub">Do this once. The only slow part is Google's approval (Step 2).</span></h3>
+        <h3>Going live — 5 steps <span className="sub">Do this once. The only slow part is Google's approval (Step 3).</span></h3>
         <ol className="steps">
           <li>
             <h4>Accounts, login &amp; Demo/Live mode</h4>
@@ -50,7 +55,7 @@ export default function Help() {
               <li>Business Profile Performance API</li>
               <li>My Business Notifications API</li>
             </ul>
-            <p className="muted" style={{ fontSize: 13 }}>Note: the legacy v4 API (posts, reviews &amp; media) doesn’t appear in the Library for new projects — it’s granted automatically with the Basic API Access approval in Step 2.</p>
+            <p className="muted" style={{ fontSize: 13 }}>Note: the legacy v4 API (posts, reviews &amp; media) doesn’t appear in the Library for new projects — it’s granted automatically with the Basic API Access approval in Step 3.</p>
             <p>Takes about 10 minutes.</p>
           </li>
           <li>
@@ -58,21 +63,26 @@ export default function Help() {
             <p>Open <a href={FORM_URL} target="_blank" rel="noreferrer">{FORM_URL}</a> and choose <strong>“Application for Basic API Access”</strong>. <strong>You</strong> (the agency) submit this form — the approval is granted to <strong>your Cloud project</strong>, not to the client. You’ll need:</p>
             <ul>
               <li>Your Google Cloud <strong>project number</strong> (Cloud Console dashboard → Project Info)</li>
-              <li>To be signed in with an email that is an <strong>owner or manager</strong> of a Google Business Profile — ask your client to add your email as a <strong>Manager</strong> on their profile (takes them 2 minutes); that’s the client’s only job in this whole process</li>
+              <li>To be signed in with an email that is an <strong>owner or manager</strong> of a Google Business Profile. Two separate jobs — do not mix them up:
+                <ul>
+                  <li><strong>Connect (no Manager invite needed):</strong> the profile owner is added as a test user, you connect with your super-admin login, the owner picks their account in the popup and Allows.</li>
+                  <li><strong>Basic Access form (Manager invite needed):</strong> the client adds your email as a <strong>Manager</strong> on their profile (takes them 2 minutes) — <strong>you</strong> then submit this form; the approval is for your Cloud project.</li>
+                </ul>
+              </li>
               <li>That profile must be <strong>verified and active for 60+ days</strong>, with a <strong>live business website</strong></li>
             </ul>
-            <p>Approval usually takes <strong>a few days to ~2 weeks</strong>. Until then your API quota is <strong>0</strong> — every call fails, and that’s normal. Google emails you when it’s approved (quota jumps to 300/min).</p>
+            <p>Approval usually takes <strong>a few days to ~2 weeks</strong>. Until then your API quota is <strong>zero</strong> — every call fails, and that’s normal. Google emails you when it’s approved.</p>
             <Alert kind="warn">Don’t skip this step — without approval, automatic publishing is impossible, no matter what any tool promises.</Alert>
           </li>
           <li>
             <h4>Create an OAuth client &amp; connect each client</h4>
-            <p>In the same Cloud project: <strong>APIs &amp; Services → Credentials → Create Credentials → OAuth client ID</strong> (type: <strong>Web application</strong> for a live site — Desktop app is only for local use). Add the redirect URI <code>/oauth/callback</code> on your live domain. Download the JSON file and save it on the server as <code>client_secrets.json</code> in the app folder — once only, for all clients. No path to paste anywhere.</p>
-            <p>Then in this app: <strong>Clients → Add client</strong> → <strong>Connect Google</strong> → sign in with the Google account that manages that business → Allow. Done once per client.</p>
-            <p>Tokens are stored only on this machine (in the <code>tokens/</code> folder) — never uploaded anywhere.</p>
+            <p>In the same Cloud project: <strong>APIs &amp; Services → Credentials → Create Credentials → OAuth client ID</strong> (type: <strong>Web application</strong> for a live site — Desktop app is only for local use). Add this exact redirect URI: <code>https://gmb-demo.duckdns.org/oauth/callback</code>. Download the JSON file and save it on the server as <code>client_secrets.json</code> in the app folder — once only, for all clients. No path to paste anywhere.</p>
+            <p>Then in this app: <strong>Clients → Add client</strong> → <strong>Connect Google</strong> → sign in with the Google account that manages that business → Allow. Done once per client. If the owner is present, they are added as a test user first and pick their own account in the popup — no Manager invite needed for Connect itself.</p>
+            <p>Tokens are stored only on the tool’s server (in the <code>tokens/</code> folder) — never uploaded anywhere.</p>
           </li>
           <li>
-            <h4>Turn dry-run OFF</h4>
-            <p>Go to <Link to="/settings">Settings</Link> and switch <strong>dry-run OFF</strong>. From now on:</p>
+            <h4>Dry-run stays locked ON — finish the Go Live checklist</h4>
+            <p>Dry-run is <strong>locked ON</strong> in <Link to="/settings">Settings</Link> — there is no switch to turn it off. That is on purpose: while it is ON, nothing can publish to Google by mistake. Work through the <Link to="/go-live">Go Live checklist</Link> (Google approval, client connect, first manual test). When every item is done, the lock is removed with a code change — only then will:</p>
             <ul>
               <li>Approved + scheduled posts publish to Google automatically (every 15 min check)</li>
               <li>New reviews are detected hourly; your approved replies are sent</li>
@@ -97,8 +107,9 @@ export default function Help() {
         <h3>Daily workflow <span className="sub">The 10-minute routine once live</span></h3>
         <ol style={{ fontSize: 13.5, color: '#334155', paddingLeft: 18, margin: 0 }}>
           <li style={{ marginBottom: 6 }}>Open <strong>Dashboard</strong> — check pending approvals.</li>
+          <li style={{ marginBottom: 6 }}>Check <strong>Optimization</strong> proposals, then <strong>Creative Briefs</strong> QA (passes only at 12/12), then the client’s <strong>Pipeline</strong> stage.</li>
           <li style={{ marginBottom: 6 }}>Approve or edit drafts in <strong>Content Queue</strong>, check <strong>Reviews</strong> for new replies to approve.</li>
-          <li style={{ marginBottom: 6 }}>Once a month: <strong>Calendar → generate → queue</strong>, then <strong>Reports → compile</strong> and send to the client.</li>
+          <li style={{ marginBottom: 6 }}>Once a month: <strong>Calendar → generate → queue</strong>, then <strong>Reports → compile</strong> and send to the client. After the next deploy, also check the <strong>Historical performance</strong> section in Reports.</li>
           <li>Everything is logged in the <strong>Activity Tracker</strong> automatically.</li>
         </ol>
       </div>
