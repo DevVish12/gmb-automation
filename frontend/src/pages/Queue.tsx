@@ -251,7 +251,7 @@ export default function Queue() {
               </div>
             </div>
             <div style={{ fontWeight: 650, marginBottom: 4 }}>{p.topic}</div>
-            <div style={{ fontSize: 13.5, color: '#334155', whiteSpace: 'pre-wrap' }}>{p.summary}</div>
+            <div style={{ fontSize: 13.5, color: 'var(--text-2)', whiteSpace: 'pre-wrap' }}>{p.summary}</div>
             {p.cta_url && (
               <div style={{ marginTop: 6, fontSize: 12.5 }} className="muted">
                 CTA: {p.cta_type} → {p.cta_url}

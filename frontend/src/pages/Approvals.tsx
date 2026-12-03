@@ -299,7 +299,7 @@ export default function Approvals() {
                     <strong>{i.title}</strong>
                   </span>
                   {i.detail && (
-                    <span style={{ display: 'block', fontSize: 13.5, color: '#334155', marginTop: 4 }}>{i.detail}</span>
+                    <span style={{ display: 'block', fontSize: 13.5, color: 'var(--text-2)', marginTop: 4 }}>{i.detail}</span>
                   )}
                   <span className="muted" style={{ display: 'block', marginTop: 4 }}>
                     {i.clientName}

@@ -95,7 +95,7 @@ export default function Help() {
 
       <div className="card">
         <h3>Safety notes <span className="sub">Why some things always need your eyes</span></h3>
-        <ul style={{ fontSize: 13.5, color: '#334155', paddingLeft: 18, margin: 0 }}>
+        <ul style={{ fontSize: 13.5, color: 'var(--text-2)', paddingLeft: 18, margin: 0 }}>
           <li style={{ marginBottom: 8 }}><strong>Category / profile edits</strong> can trigger Google re-verification and temporarily hide a listing — the platform flags these as high risk and never does them automatically.</li>
           <li style={{ marginBottom: 8 }}><strong>Negative (1–2 star) reviews</strong> are always flagged for human review before any reply goes out.</li>
           <li style={{ marginBottom: 8 }}><strong>Offers, prices and claims</strong> in posts are your responsibility — the platform drafts, you approve.</li>
@@ -105,7 +105,7 @@ export default function Help() {
 
       <div className="card">
         <h3>Daily workflow <span className="sub">The 10-minute routine once live</span></h3>
-        <ol style={{ fontSize: 13.5, color: '#334155', paddingLeft: 18, margin: 0 }}>
+        <ol style={{ fontSize: 13.5, color: 'var(--text-2)', paddingLeft: 18, margin: 0 }}>
           <li style={{ marginBottom: 6 }}>Open <strong>Dashboard</strong> — check pending approvals.</li>
           <li style={{ marginBottom: 6 }}>Check <strong>Optimization</strong> proposals, then <strong>Creative Briefs</strong> QA (passes only at 12/12), then the client’s <strong>Pipeline</strong> stage.</li>
           <li style={{ marginBottom: 6 }}>Approve or edit drafts in <strong>Content Queue</strong>, check <strong>Reviews</strong> for new replies to approve.</li>

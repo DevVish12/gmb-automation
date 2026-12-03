@@ -173,7 +173,7 @@ export default function Reviews() {
                   display: 'block',
                   width: '100%',
                   textAlign: 'left',
-                  background: r.review_name === selected ? '#eef2ff' : 'transparent',
+                  background: r.review_name === selected ? 'var(--brand-tint)' : 'transparent',
                   border: 'none',
                   borderBottom: '1px solid var(--border)',
                   padding: '12px 14px',

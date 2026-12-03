@@ -46,10 +46,13 @@ const HEALTH_CHECKS: { area: string; label: string }[] = [
   { area: 'Local Relevance', label: 'Local relevance (service city)' },
 ]
 
+/* OpenGMB status tones (tokens.ts): good / warn / bad pairs. Literals (not
+   var()) because SVG fill/stroke presentation attributes cannot resolve
+   CSS variables. */
 function scoreColor(score: number): { bg: string; fg: string } {
-  if (score >= 75) return { bg: '#dcfce7', fg: '#15803d' }
-  if (score >= 50) return { bg: '#fef3c7', fg: '#b45309' }
-  return { bg: '#fee2e2', fg: '#b91c1c' }
+  if (score >= 75) return { bg: '#e8f6ee', fg: '#166534' }
+  if (score >= 50) return { bg: '#fff6db', fg: '#8a5a00' }
+  return { bg: '#fdeeed', fg: '#b42318' }
 }
 
 /** SVG health-score ring (OpenGMB-style): score as a progress arc. */
@@ -60,7 +63,7 @@ function HealthRing({ score }: { score: number }) {
   const filled = (Math.max(0, Math.min(100, score)) / 100) * circ
   return (
     <svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label={`Health score ${score} out of 100`}>
-      <circle cx="42" cy="42" r={r} fill={colors.bg} stroke="#e2e8f0" strokeWidth="7" />
+      <circle cx="42" cy="42" r={r} fill={colors.bg} stroke="#e6e4e1" strokeWidth="7" />
       <circle
         cx="42"
         cy="42"
@@ -75,7 +78,7 @@ function HealthRing({ score }: { score: number }) {
       <text x="42" y="40" textAnchor="middle" fontSize="20" fontWeight="700" fill={colors.fg}>
         {score}
       </text>
-      <text x="42" y="55" textAnchor="middle" fontSize="10" fontWeight="600" fill="#64748b">
+      <text x="42" y="55" textAnchor="middle" fontSize="10" fontWeight="600" fill="#5c5f66">
         / 100
       </text>
     </svg>
@@ -271,7 +274,7 @@ export default function Audit() {
                     borderBottom: '1px solid var(--border)',
                   }}
                 >
-                  <span aria-hidden="true" style={{ color: passed ? '#15803d' : '#b91c1c', fontWeight: 700 }}>
+                  <span aria-hidden="true" style={{ color: passed ? '#166534' : '#b42318', fontWeight: 700 }}>
                     {passed ? '✓' : '✕'}
                   </span>
                   <span style={{ fontSize: 13.5 }}>{c.label}</span>

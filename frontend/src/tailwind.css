@@ -1,7 +1,7 @@
 /* Tailwind CSS v4 — utilities only.
  *
  * CHOICE: we import the theme + utilities layers but NOT preflight.
- * The existing styles.css design system (371 lines, used by all 19 pages)
+ * The existing styles.css design system (used by all pages)
  * is the visual baseline and must stay pixel-identical until Phase 3
  * migrates pages. Preflight's global resets (h1-h6 font-size: inherit,
  * margin resets, etc.) would change existing pages, so it is left out
@@ -10,26 +10,40 @@
  * classes from styles.css for everything else.
  *
  * Design tokens live in src/theme/tokens.ts (the single source of truth);
- * the @theme block below mirrors those values for Tailwind utilities. */
+ * the @theme block below mirrors those values for Tailwind utilities.
+ * Values are OpenGMB's LIGHT theme (synectus/OpenGMB,
+ * apps/web/lib/theme/tokens.ts) — see tokens.ts for the source map. */
 @import "tailwindcss/theme.css" layer(theme);
 
 @theme {
-  --color-sidebar: #0f172a;
-  --color-sidebar-hover: #1e293b;
-  --color-primary: #4f46e5;
-  --color-primary-dark: #4338ca;
-  --color-primary-soft: #eef2ff;
-  --color-page: #f1f5f9;
+  --color-sidebar: #ffffff;
+  --color-sidebar-hover: #f6f6f7;
+  --color-primary: #c2410c;
+  --color-primary-dark: #9a3412;
+  --color-primary-soft: #fff1eb;
+  --color-brand: #f96535;
+  --color-brand-text: #c2410c;
+  --color-brand-tint: #fff1eb;
+  --color-page: #ffffff;
   --color-card: #ffffff;
-  --color-border: #e4e7ec;
-  --color-ink: #101828;
-  --color-ink-2: #344054;
-  --color-muted: #667085;
-  --color-ok: #16a34a;
-  --color-warn: #d97706;
-  --color-danger: #dc2626;
-  --radius-card: 10px;
-  --radius-sm: 8px;
+  --color-border: #e6e4e1;
+  --color-ink: #1a1a1a;
+  --color-ink-2: #1a1a1a;
+  --color-muted: #5c5f66;
+  --color-muted-bg: #f6f6f7;
+  --color-secondary: #f1f1f2;
+  --color-ring: #e0501f;
+  --color-ok: #166534;
+  --color-ok-bg: #e8f6ee;
+  --color-warn: #8a5a00;
+  --color-warn-bg: #fff6db;
+  --color-danger: #b42318;
+  --color-danger-bg: #fdeeed;
+  --color-info: #1e4fd8;
+  --color-info-bg: #ecf2ff;
+  --radius-card: 16px;
+  --radius-sm: 10px;
+  --shadow-card: 0 1px 2px rgb(26 43 71 / 0.06);
 }
 
 @import "tailwindcss/utilities.css" layer(utilities);
