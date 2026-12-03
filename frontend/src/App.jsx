@@ -17,6 +17,7 @@ import Reports from './pages/Reports'
 import Tracker from './pages/Tracker'
 import Pipeline from './pages/Pipeline'
 import Settings from './pages/Settings'
+import GoLive from './pages/GoLive'
 import Help from './pages/Help'
 import Login from './pages/Login'
 import Admin from './pages/Admin'
@@ -42,6 +43,7 @@ const NAV = [
   { to: '/pipeline', label: 'Pipeline', icon: I.tracker },
   { section: 'System' },
   { to: '/settings', label: 'Settings', icon: I.settings },
+  { to: '/go-live', label: 'Go Live', icon: I.help },
   { to: '/help', label: 'Help & Setup', icon: I.help },
 ]
 
@@ -147,6 +149,7 @@ function Shell({ user }) {
             <Route path="/tracker" element={<Tracker />} />
             <Route path="/pipeline" element={<Pipeline />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/go-live" element={<GoLive />} />
             <Route path="/help" element={<Help />} />
             <Route path="/admin" element={<Admin />} />
           </Routes>
