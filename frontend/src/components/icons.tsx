@@ -9,8 +9,8 @@ import React from 'react'
  *   optimization → wrench, creatives → pen-tool, pipeline → layers,
  *   go-live → rocket, admin → shield. Phase 3 Group A added `approvals`
  *   (inbox + check) for the Approvals inbox.
- * All icons are stroke-style on a 24px grid. The old icons.jsx stays
- * untouched for the .jsx pages until Phase 3 deletes it.
+ * All icons are stroke-style on a 24px grid. The old icons.jsx was
+ * deleted in Phase 3 Group E once the last .jsx page was migrated.
  */
 
 type IconProps = { className?: string }

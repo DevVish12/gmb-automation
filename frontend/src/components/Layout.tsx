@@ -8,8 +8,8 @@ import type { IconName } from './icons.tsx'
 
 /**
  * App shell (Phase 2, TypeScript) — grouped sidebar, one client switcher,
- * honest dry-run state. The existing .jsx pages render inside it via
- * <Outlet />; no page was migrated yet (that is Phase 3).
+ * honest dry-run state. All pages are TypeScript now (Phase 3 finished
+ * in Group E) and render inside it via <Outlet />.
  *
  * Sidebar: 3 top-level items (Dashboard, Clients, Approvals) + collapsible groups.
  * With every group collapsed only 8 rows show (Dashboard, Clients,

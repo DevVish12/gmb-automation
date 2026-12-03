@@ -468,3 +468,14 @@ textarea { resize: vertical; min-height: 76px; }
 .grid.below { margin-bottom: 12px; }
 .checkbox-row.spaced { margin: 10px 0; }
 .move-select { min-width: 130px; }
+
+/* Phase 3 Group E: Settings / Help spacing (replaces inline styles). */
+.lock-line { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
+.note-text { font-size: 13px; margin: 8px 0 0; }
+.note-text.below { margin: 0 0 12px; }
+.note-text.above { margin: 10px 0 0; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.plain-list { font-size: 13.5px; color: var(--text-2); padding-left: 18px; margin: 0; }
+.plain-list li { margin-bottom: 6px; }
+.plain-list li:last-child { margin-bottom: 0; }
+.plain-list.roomy li { margin-bottom: 8px; }

@@ -1,9 +1,9 @@
 /**
  * Typed fetch wrapper for the Flask JSON API (same origin, /api/*).
  *
- * This is the typed replacement for the old `api.js`. The shell and all new
- * TypeScript code use this client; the existing .jsx pages keep using
- * `api.js` until Phase 3 migrates them (same behaviour, same endpoints).
+ * This is the typed replacement for the old `api.js`. The shell and all
+ * TypeScript pages use this client; the old `api.js` was deleted in
+ * Phase 3 Group E once the last .jsx page was migrated.
  *
  * Behaviour preserved from api.js:
  * - every non-auth request carries `?mode=live|demo` so the backend filters
@@ -379,6 +379,57 @@ export interface RegistrationResponse {
   allow_registration: boolean
 }
 
+/** One client row on the Settings page (auto-publish + connection state). */
+export interface SettingsClient {
+  slug: string
+  name?: string
+  auto_publish?: number | boolean
+  connected?: boolean
+}
+
+export interface SettingsResponse {
+  ok: boolean
+  dry_run: boolean
+  integrations?: { dataforseo: boolean; openai: boolean }
+  clients: SettingsClient[]
+}
+
+/** Demo-seed summary returned by POST /demo/seed (see gmb/seed.py). */
+export interface DemoSeedResponse {
+  ok: boolean
+  slug?: string
+  name: string
+  audit_score?: number
+  keywords: number
+  queue_drafts: number
+  reviews: number
+  [key: string]: unknown
+}
+
+/** Super-admin-only user list (see public_op in app.py). */
+export interface AdminUsersResponse {
+  ok: boolean
+  users: Operator[]
+}
+
+/** One login-history row (super-admin-only). */
+export interface LoginHistoryItem {
+  id: number
+  email: string
+  created_at: string
+  ip?: string | null
+}
+
+export interface AdminLoginsResponse {
+  ok: boolean
+  logins: LoginHistoryItem[]
+}
+
+export interface ToggleUserResponse {
+  ok: boolean
+  is_active: number
+}
+
 /** One planned post slot in the content calendar (month view). */
 export interface CalendarSlot {
   week?: number
@@ -484,8 +535,25 @@ export const apiClient = {
   transitionActivity: (id: number, status: string) =>
     req<ApiResponse>('POST', `/tracker/${id}/transition`, { status }),
 
-  /** App settings (posting defaults, scheduler, integrations). */
-  getSettings: () => req<ApiResponse>('GET', '/settings'),
+  /** App settings (dry-run flag, integrations, per-client auto-publish). */
+  getSettings: () => req<SettingsResponse>('GET', '/settings'),
+
+  /** Set per-client auto-publish (dry-run still blocks any real publish). */
+  setAutoPublish: (slug: string, val: boolean) =>
+    req<ApiResponse>('POST', `/clients/${slug}/autopublish`, { auto_publish: val }),
+
+  /** Create (or reset + recreate) the demo client with dummy data. */
+  seedDemo: (reset: boolean) =>
+    req<DemoSeedResponse>('POST', '/demo/seed', reset ? { reset: true } : {}),
+
+  /** Super-admin-only: list all operators. */
+  getAdminUsers: () => req<AdminUsersResponse>('GET', '/admin/users'),
+
+  /** Super-admin-only: enable/disable one operator (not your own account). */
+  toggleAdminUser: (id: number) => req<ToggleUserResponse>('POST', `/admin/users/${id}/toggle`),
+
+  /** Super-admin-only: login history (newest first). */
+  getAdminLogins: () => req<AdminLoginsResponse>('GET', '/admin/logins'),
 
   /** Super-admin-only: open/close self-registration (invite-only). */
   setRegistration: (allow: boolean) =>

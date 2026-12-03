@@ -5,16 +5,13 @@ import type { Client } from '../api/client'
 /**
  * Client context — the single source of truth for the selected client
  * and the client list. Fetched ONCE (on mount) instead of once per page,
- * which is what the old pages do today (11 pages each fetch /clients).
+ * which is what the old pages did (11 pages each fetching /clients).
  *
- * The selected slug is persisted in localStorage under `gmb_client` — the
- * same key the old pages' `useClient` hook reads — so the shell switcher
- * and the old pages stay in sync.
+ * The selected slug is persisted in localStorage under `gmb_client`.
  *
- * Interim behaviour (until Phase 3 migrates the pages to this context):
- * changing the client in the topbar reloads the page, so the old pages
- * re-read `gmb_client` and fetch under the new client. Phase 3 removes
- * the reload once pages consume this context directly.
+ * Phase 3 Group E removed the topbar reload: every page now consumes
+ * this context (via usePageClient) and refetches on the selected slug,
+ * so switching client updates the context and pages re-render in place.
  */
 
 const CLIENT_KEY = 'gmb_client'
@@ -26,7 +23,7 @@ export interface ClientContextValue {
   selectedSlug: string
   /** The selected client object, if it is in the list. */
   selectedClient: Client | undefined
-  /** Select a client (persists + reloads — see note above). */
+  /** Select a client (persists; pages re-render in place, no reload). */
   selectClient: (slug: string) => void
   loading: boolean
   error: string | null
@@ -72,8 +69,9 @@ export function ClientProvider({ children }: { children: React.ReactNode }) {
   const selectClient = useCallback((slug: string) => {
     localStorage.setItem(CLIENT_KEY, slug)
     setSelectedSlug(slug)
-    // Old pages read gmb_client only on mount — reload so they follow.
-    window.location.reload()
+    // No reload (Group E): every page consumes this context via
+    // usePageClient and refetches on the selected slug, so the switch
+    // re-renders pages in place.
   }, [])
 
   const value = useMemo<ClientContextValue>(

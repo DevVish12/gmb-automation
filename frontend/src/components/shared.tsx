@@ -6,8 +6,8 @@ import React, { useCallback, useEffect, useState } from 'react'
  * classes (.badge, .empty, .modal-backdrop, .card, .alert, .stat), so
  * the look does not change.
  *
- * The old `components/ui.jsx` keeps serving the .jsx pages until Phase 3
- * migrates them to these components; new code imports from here.
+ * The old `components/ui.jsx` was deleted in Phase 3 Group E once the
+ * last .jsx page was migrated; all pages import from here now.
  */
 
 /* ------------------------------------------------------------------ */

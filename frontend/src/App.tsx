@@ -24,12 +24,12 @@ import Competitors from './pages/Competitors'
 import Reports from './pages/Reports'
 import Tracker from './pages/Tracker'
 import Pipeline from './pages/Pipeline'
-// Existing pages stay .jsx until Phase 3 migrates them.
+// Phase 3 Group E migrated pages (TypeScript) — migration complete.
 import Settings from './pages/Settings'
-import GoLive from './pages/GoLive'
 import Help from './pages/Help'
-import Login from './pages/Login'
 import Admin from './pages/Admin'
+import GoLive from './pages/GoLive'
+import Login from './pages/Login'
 
 export default function App() {
   const [user, setUser] = useState<Operator | false | null>(null)
