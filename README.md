@@ -68,7 +68,7 @@ Approval aane tak sab kuch kaam karta hai, sirf Google par publish nahi hota:
 - **Calendar** — mahine ka content calendar generate karo
 - **Content Queue** — drafts banao, approve karo, schedule karo (publish baad me)
 - **Tracker / Reports** — activities aur reports manual numbers se
-- Jab approval aa jaye → Settings me **dry-run OFF** → drafts publish karo.
+- Jab approval aa jaye → **Go Live checklist** (Help & Setup → Go Live page) poora karo — dry-run locked ON hai, Settings se OFF nahi hota. Lock hatne ke baad hi drafts publish honge.
 
 ## Safety defaults (badalne se pehle do baar socho)
 
@@ -97,7 +97,7 @@ python app.py
 
 Kholo: **http://127.0.0.1:5003**
 
-Bas — frontend pehle se `frontend/dist/` me built hai, Flask use serve karta hai. `templates/` wala purana UI hata diya gaya hai.
+Bas — local clone me `frontend/dist/` nahi hota, pehle `cd frontend && npm install && npm run build` chalao, phir `python app.py` (Flask dist ko serve karta hai). Deploy par dist har baar dobara build hota hai. `templates/` wala purana UI hata diya gaya hai.
 
 ### Frontend dobara build karna (sirf UI change karne par)
 
@@ -107,7 +107,7 @@ npm install     # pehli baar
 npm run build   # -> frontend/dist (Flask yahin se serve karta hai)
 ```
 
-Build ke baad `python app.py` restart karo. `frontend/dist/` repo me committed hai taaki bina npm ke bhi demo chale.
+Build ke baad `python app.py` restart karo. `frontend/dist/` repo me committed nahi hai — deploy par har baar dobara build hota hai.
 
 ### Demo data (tool test karne ke liye)
 
@@ -125,17 +125,9 @@ ready milega. Ye saara data dummy hai, sirf testing/demo ke liye.
 **UI se bhi kar sakte ho:** Settings → Demo data → **Add demo client**
 (terminal ki zaroorat nahi). Reset demo data se dobara fresh ban jata hai.
 
-### Live demo deploy (free — Render.com)
+### Deploy — GitHub Actions → VPS
 
-Client ko dikhane ke liye public URL chahiye to Render ke free tier par deploy karo:
-
-1. Is folder ka code apne **GitHub** repo me push karo (`.gitignore` already set hai — tokens/DB push nahi honge).
-2. [render.com](https://render.com) par free account banao → **New → Blueprint** → apna repo select karo (`render.yaml` auto-detect hogi).
-3. Plan **Free** rakho → **Apply** dabao. 2-3 minute me live URL mil jayegi, jaise `https://gmb-automation-demo.onrender.com`.
-
-**Free tier ki 2 baatein yaad rakho:**
-- 15 minute idle rehne par server so jata hai — pehla load ~1 minute lega, uske baad fast.
-- Redeploy/restart par demo database reset ho jayegi — **Settings → Add demo client** dabate hi sab wapas aa jata hai (10 second ka kaam).
+Har push to `main` GitHub Actions workflow (`.github/workflows/deploy.yml`, `production` environment) se VPS par deploy hota hai — deploy se pehle GitHub par manual approval chahiye (Required Reviewer). Workflow VPS par `git pull` karta hai, `frontend/dist` dobara build karta hai, sirf `gmb-automation` service restart karta hai, aur `/api/status` health check karta hai. Deploy ke liye Render.com use nahi hota — live site https://gmb-demo.duckdns.org par hai.
 
 ## Roz ka workflow
 
@@ -156,7 +148,7 @@ Client ko dikhane ke liye public URL chahiye to Render ke free tier par deploy k
 |---|---|
 | `app.py` | Flask **JSON API** backend (`/api/*`) + React SPA serve karta hai (port 5003) |
 | `frontend/` | React (Vite) dashboard source — `src/pages/`, `src/components/`, `src/api.js` |
-| `frontend/dist/` | Built UI (committed) — Flask ise serve karta hai |
+| `frontend/dist/` | Built UI (deploy par rebuild hota hai, repo me committed nahi) — Flask ise serve karta hai |
 | `gmb/auth.py` | OAuth flow + token refresh (per-client) |
 | `gmb/api.py` | GBP API client — accounts, locations, reviews, posts, media, performance |
 | `gmb/audit.py` | Audit checks → Current Status → Issue → Action → Priority |
@@ -177,7 +169,7 @@ Sab `/api/*` par, JSON in/out. Error hamesha `{"ok":false,"error":"..."}`.
 
 | Area | Endpoints |
 |---|---|
-| System | `GET /api/health`, `GET /api/status` (dry-run, pending counts, integrations), `GET /api/logs` |
+| System | `GET /api/health`, `GET /api/status` (dry-run, pending counts, integrations) |
 | Clients | `GET/POST /api/clients`, `GET/PATCH /api/clients/:slug`, `POST /api/clients/:slug/autopublish`, `GET /api/connect/:slug` (OAuth URL), `POST /api/disconnect/:slug` |
 | Audit | `GET/POST /api/audit/:slug` (`mode: manual\|api`), `POST /api/audit/:slug/push` |
 | Keywords | `GET/POST /api/keywords/:slug`, `PATCH/DELETE /api/keywords/:slug/:kid`, `POST /api/keywords/:slug/dataforseo` |
