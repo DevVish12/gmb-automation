@@ -5,6 +5,8 @@ tokens/
 !frontend/package.json
 !frontend/package-lock.json
 !frontend/jsconfig.json
+!frontend/tsconfig.json
+!frontend/tsconfig.node.json
 gmb_automation.db
 reports/
 .venv/

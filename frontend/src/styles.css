@@ -2,7 +2,7 @@
    Every class name used by the pages is preserved; this file only changes
    how things look. No API, route, or logic changes live here. */
 :root {
-  --bg: #f4f5f7;
+  --bg: #f1f5f9;
   --card: #ffffff;
   --border: #e4e7ec;
   --border-strong: #d0d5dd;
@@ -24,7 +24,7 @@
   --blue-soft: #dbeafe;
   --purple: #7c3aed;
   --purple-soft: #ede9fe;
-  --radius: 12px;
+  --radius: 10px;
   --radius-sm: 8px;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.06);
   --shadow-md: 0 4px 16px rgba(16, 24, 40, 0.08);
@@ -369,3 +369,58 @@ textarea { resize: vertical; min-height: 76px; }
 .check { width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; margin-top: 1px; }
 .check.done { background: var(--green-soft); color: var(--green); }
 .check.todo { background: #f1f5f9; color: var(--muted); border: 1px solid var(--border); }
+
+/* ---------- Phase 2 additions (new TS shell / shared components) ---------- */
+/* Grid children must be allowed to shrink below their content width,
+   otherwise a wide table forces the whole page wider than the viewport
+   on small screens (pre-existing 390px overflow: page was 426px wide,
+   the Dashboard table's min-content pushed its grid track out). With
+   this, the table scrolls inside .table-wrap as designed. */
+.grid > * { min-width: 0; }
+/* Collapsible sidebar groups — group headers, not links. */
+.nav-group { margin-top: 2px; }
+.nav-group-btn {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 12px; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: #cbd5e1;
+  font: inherit; font-size: 13.5px; font-weight: 500;
+  cursor: pointer; text-align: left;
+}
+.nav-group-btn:hover { background: var(--sidebar-hover); color: #fff; }
+.nav-group-label { flex: 1; }
+.nav-group-chevron { display: inline-flex; color: #7c8aa0; transition: transform 0.15s ease; }
+.nav-group-chevron svg { width: 15px; height: 15px; }
+.nav-group-chevron.open { transform: rotate(180deg); }
+.nav-group .nav a { padding-left: 14px; }
+
+/* Topbar client switcher (single switcher for the whole app). */
+.client-switcher { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.client-switcher-label { font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.client-switcher select {
+  width: auto; max-width: 260px; padding: 6px 9px;
+  font-size: 13px; font-weight: 600;
+}
+.seg-label { font-size: 13px; font-weight: 600; color: var(--muted); padding-left: 10px; }
+
+/* Honest dry-run pill in the topbar — links to the Go Live checklist. */
+.dryrun-pill {
+  display: inline-flex; align-items: center;
+  font-size: 12px; font-weight: 650; white-space: nowrap;
+  padding: 5px 11px; border-radius: 999px;
+  background: var(--amber-soft); color: #92400e; border: 1px solid #fde68a;
+}
+.dryrun-pill:hover { text-decoration: none; background: #fef3c7; }
+.dryrun-pill.live { background: var(--green-soft); color: #166534; border-color: #bbf7d0; }
+.dryrun-pill.live:hover { background: #dcfce7; }
+
+/* Shared components (src/components/shared.tsx). */
+.modal.wide { max-width: 860px; }
+.loading-card { text-align: center; padding: 40px; color: var(--muted); }
+.confirm-body { font-size: 13.5px; color: var(--text-2); margin-bottom: 6px; white-space: pre-line; }
+
+@media (max-width: 640px) {
+  .client-switcher-label { display: none; }
+  .client-switcher select { max-width: 132px; }
+  .seg-label { display: none; }
+  .dryrun-pill { display: none; }
+}

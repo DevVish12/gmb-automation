@@ -1,0 +1,166 @@
+/**
+ * Typed fetch wrapper for the Flask JSON API (same origin, /api/*).
+ *
+ * This is the typed replacement for the old `api.js`. The shell and all new
+ * TypeScript code use this client; the existing .jsx pages keep using
+ * `api.js` until Phase 3 migrates them (same behaviour, same endpoints).
+ *
+ * Behaviour preserved from api.js:
+ * - every non-auth request carries `?mode=live|demo` so the backend filters
+ *   demo data correctly; mode lives in localStorage under `gmb-mode`.
+ * - a non-2xx response, or a JSON body with `ok: false`, throws an Error
+ *   with the backend's `error`/`message` text.
+ */
+
+export type ViewMode = 'live' | 'demo'
+
+const MODE_KEY = 'gmb-mode'
+
+export function getMode(): ViewMode {
+  return (localStorage.getItem(MODE_KEY) as ViewMode) || 'live'
+}
+
+/** Switch view mode and reload, so every page re-fetches under the new mode. */
+export function setMode(mode: ViewMode): void {
+  localStorage.setItem(MODE_KEY, mode)
+  window.location.reload()
+}
+
+/* ------------------------------------------------------------------ */
+/* Response shapes (verified against app.py)                           */
+/* ------------------------------------------------------------------ */
+
+export interface Operator {
+  id: number
+  email: string
+  name: string
+  role: 'super_admin' | 'operator'
+  is_active: number
+  created_at: string
+}
+
+export interface AuthMeResponse {
+  ok: boolean
+  authenticated: boolean
+  operator: Operator | null
+}
+
+export interface StatusResponse {
+  ok: boolean
+  dry_run: boolean
+  pending?: { posts: number; replies: number; media: number; qa: number }
+  pending_total?: number
+  task?: string | null
+  error?: string | null
+  integrations?: { dataforseo: boolean; openai: boolean }
+  posting?: Record<string, unknown>
+  scheduler?: Record<string, unknown>
+}
+
+export interface ClientPending {
+  posts: number
+  replies: number
+  media: number
+  qa: number
+}
+
+export interface Client {
+  slug: string
+  name?: string
+  business_name?: string
+  connected?: boolean
+  is_demo?: boolean
+  owner_id?: number
+  auto_publish?: boolean
+  services?: string | string[]
+  pending?: ClientPending
+  drafts?: number
+  scheduled?: number
+  [key: string]: unknown
+}
+
+export interface ClientsResponse {
+  ok: boolean
+  clients: Client[]
+}
+
+export interface Activity {
+  id: number
+  client_slug?: string
+  status?: string
+  [key: string]: unknown
+}
+
+export interface TrackerResponse {
+  ok: boolean
+  activities: Activity[]
+  statuses: string[]
+}
+
+/** Fallback for endpoints whose exact shape is not typed yet. */
+export interface ApiResponse {
+  ok: boolean
+  [key: string]: unknown
+}
+
+/* ------------------------------------------------------------------ */
+/* Core request                                                        */
+/* ------------------------------------------------------------------ */
+
+function withMode(path: string): string {
+  if (path.startsWith('/auth')) return path
+  const mode = getMode()
+  return path + (path.includes('?') ? '&' : '?') + 'mode=' + mode
+}
+
+async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch('/api' + withMode(path), {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  })
+  const data = (await res.json().catch(() => ({}))) as ApiResponse
+  if (!res.ok || data.ok === false) {
+    throw new Error(
+      (typeof data.error === 'string' && data.error) ||
+        (typeof data.message === 'string' && data.message) ||
+        `Request failed (${res.status})`,
+    )
+  }
+  return data as T
+}
+
+/* ------------------------------------------------------------------ */
+/* Typed client                                                        */
+/* ------------------------------------------------------------------ */
+
+export const apiClient = {
+  get: <T>(path: string) => req<T>('GET', path),
+  post: <T>(path: string, body?: unknown) => req<T>('POST', path, body === undefined ? {} : body),
+  patch: <T>(path: string, body?: unknown) => req<T>('PATCH', path, body ?? {}),
+  del: <T>(path: string) => req<T>('DELETE', path),
+
+  /** App status (dry-run flag, pending counts). Public when logged out. */
+  getStatus: () => req<StatusResponse>('GET', '/status'),
+
+  /** Currently signed-in operator, or `authenticated: false`. */
+  getAuthMe: () => req<AuthMeResponse>('GET', '/auth/me'),
+
+  /** Clients visible to this operator under the current view mode. */
+  getClients: () => req<ClientsResponse>('GET', '/clients'),
+
+  /** One client by slug. */
+  getClient: (slug: string) => req<ApiResponse>('GET', `/clients/${slug}`),
+
+  /** Activity tracker (all visible clients, or one client via ?client_slug=). */
+  getTracker: (clientSlug?: string) =>
+    req<TrackerResponse>('GET', clientSlug ? `/tracker?client_slug=${clientSlug}` : '/tracker'),
+
+  /** App settings (posting defaults, scheduler, integrations). */
+  getSettings: () => req<ApiResponse>('GET', '/settings'),
+
+  /** Sign out (clears the server session). */
+  logout: () => req<ApiResponse>('POST', '/auth/logout'),
+}
+
+export const reportUrl = (id: string | number): string => `/api/report/${id}`

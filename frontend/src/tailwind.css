@@ -1,0 +1,35 @@
+/* Tailwind CSS v4 — utilities only.
+ *
+ * CHOICE: we import the theme + utilities layers but NOT preflight.
+ * The existing styles.css design system (371 lines, used by all 19 pages)
+ * is the visual baseline and must stay pixel-identical until Phase 3
+ * migrates pages. Preflight's global resets (h1-h6 font-size: inherit,
+ * margin resets, etc.) would change existing pages, so it is left out
+ * on purpose. New Phase 2 shell/components use Tailwind utilities for
+ * layout/spacing only, and reuse the existing .btn / .badge / .modal
+ * classes from styles.css for everything else.
+ *
+ * Design tokens live in src/theme/tokens.ts (the single source of truth);
+ * the @theme block below mirrors those values for Tailwind utilities. */
+@import "tailwindcss/theme.css" layer(theme);
+
+@theme {
+  --color-sidebar: #0f172a;
+  --color-sidebar-hover: #1e293b;
+  --color-primary: #4f46e5;
+  --color-primary-dark: #4338ca;
+  --color-primary-soft: #eef2ff;
+  --color-page: #f1f5f9;
+  --color-card: #ffffff;
+  --color-border: #e4e7ec;
+  --color-ink: #101828;
+  --color-ink-2: #344054;
+  --color-muted: #667085;
+  --color-ok: #16a34a;
+  --color-warn: #d97706;
+  --color-danger: #dc2626;
+  --radius-card: 10px;
+  --radius-sm: 8px;
+}
+
+@import "tailwindcss/utilities.css" layer(utilities);
