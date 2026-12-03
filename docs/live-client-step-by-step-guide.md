@@ -1,3 +1,5 @@
+> **Note (Dec 2026):** Ye guide dry-run lock se pehle likhi gayi thi. Isme jahan "dry-run OFF" karne ko kaha gaya hai, wo steps ab lagu nahi hote — dry-run ab locked ON hai; live publishing sirf Go Live checklist poora hone + code change se unlock hoti hai. Andar likhe quota figures bhi us samay ke hain.
+
 # GMB Tool — Live Client + Live Work: Step-by-Step Guide
 
 **Live site:** https://gmb-demo.duckdns.org/

@@ -42,6 +42,13 @@ pdf.set_auto_page_break(auto=True, margin=15)
 pdf.set_margins(14, 30, 14)
 pdf.add_page()
 
+# Dec 2026: this sheet predates the dry-run lock - its "dry-run OFF" step
+# (section 6) no longer applies; dry-run is locked ON.
+pdf.set_font("helvetica", "I", 8.5)
+pdf.set_text_color(120, 120, 120)
+pdf.multi_cell(0, 5, "Note (Dec 2026): ye cheat-sheet dry-run lock se pehle ki hai - isme 'dry-run OFF' wale steps ab lagu nahi hote (dry-run locked ON hai); quota figures bhi us samay ke hain.")
+pdf.ln(1)
+
 pdf.section("1. Client add karo (Live mode me, Demo me nahi)", [
     "Clients page -> + Add client -> naam, location, phone, website -> Save.",
 ])

@@ -4,7 +4,7 @@ Google Business Profile (GBP) post-onboarding workflow ka automation — audit �
 
 **UI:** modern React dashboard (Vite SPA) + Flask JSON API backend. `python app.py` → http://127.0.0.1:5003 — ek hi command me dono chalte hain, koi extra step nahi.
 
-**Pages:** Dashboard · Clients · Profile Audit · Keywords · Content Calendar · Content Queue (approval workflow) · Reviews · Photos & Videos · Competitors · Reports · Activity Tracker · Settings · **Help & Setup** (live jaane ke 4 steps, simple bhasha me)
+**Pages:** Dashboard · Clients · Profile Audit · Keywords · Content Calendar · Content Queue (approval workflow) · Reviews · Photos & Videos · Competitors · Reports · Activity Tracker · Settings · **Help & Setup** (live jaane ke 5 steps, simple bhasha me)
 
 ## ⚠️ Sabse pehle — Google API approval (bina iske writes nahi honge)
 
@@ -36,7 +36,7 @@ GBP API **access-gated** hai. Sirf API enable karne se kaam nahi chalega — nay
    - Ek **verified Google Business Profile jo 60+ din purana** ho
    - Us business ki **live website**
    - Profile complete aur up-to-date ho
-5. Approval me **kuch din se ~2 hafte** lagte hain. Confirm email ayega; Cloud Console → Quotas me **0 QPM → 300 QPM** dikhega tab samjho approve hua.
+5. Approval me **kuch din se ~2 hafte** lagte hain. Confirm email ayega; tab tak Cloud Console → Quotas me quota zero dikhega — har call fail hogi, ye normal hai. Approval ke baad quota badhta hai, tab samjho approve hua.
 
 **Step 3 — OAuth client banao**
 1. Cloud Console → APIs & Services → Credentials → Create Credentials → **OAuth client ID** → type **Web application** (live site ke liye; Desktop app sirf local use ke liye tha).
