@@ -10,6 +10,7 @@ rehenga aur requires_approval=True rahega.
 import calendar
 import os
 import random
+import re
 from datetime import date
 
 import requests
@@ -143,6 +144,33 @@ def generate_calendar(client: dict, year: int, month: int,
     return slots
 
 
+def check_keyword_stuffing(text: str, keyword: str) -> dict:
+    """PDF Section 4: 'Avoid keyword stuffing' — explicit check, not just a
+    prompt instruction. Returns {flagged, count, words, density, message}.
+
+    Flagged jab: keyword 4+ baar aaye, ya 3 baar aaye aur density > 5%.
+    GBP posts chhote hote hain, isliye 1-2 natural mentions theek hain.
+    Ye sirf warning hai — draft block nahi hota, bas requires_approval=True
+    ho jata hai taaki human review kare.
+    """
+    text = (text or "")
+    keyword = (keyword or "").strip()
+    if not keyword:
+        return {"flagged": False, "count": 0, "words": len(text.split()),
+                "density": 0.0, "message": ""}
+    words = text.split()
+    pattern = re.compile(r"\b" + re.escape(keyword.lower()) + r"\b")
+    count = len(pattern.findall(text.lower()))
+    density = round(count / max(len(words), 1) * 100, 1)
+    flagged = count >= 4 or (count >= 3 and density > 5.0)
+    msg = ""
+    if flagged:
+        msg = (f"Keyword '{keyword}' {count} baar aaya hai ({density}% density) — "
+               "ye keyword stuffing lagta hai. Text ko natural rakho, keyword 1-2 baar kaafi hai.")
+    return {"flagged": flagged, "count": count, "words": len(words),
+            "density": density, "message": msg}
+
+
 def draft_post(client: dict, slot: dict, cta_url_override: str = "") -> dict:
     """Calendar slot se GBP post draft banao."""
     ptype = slot["post_type"]
@@ -182,6 +210,12 @@ def draft_post(client: dict, slot: dict, cta_url_override: str = "") -> dict:
         "requires_approval": bool(slot.get("requires_approval")),
         "api_payload": post,
     }
+    # Keyword stuffing check — flagged draft ko approval chahiye (Section 4).
+    stuff = check_keyword_stuffing(draft["summary"], draft["keyword"])
+    draft["keyword_stuffing"] = stuff["flagged"]
+    draft["stuffing_detail"] = stuff["message"]
+    if stuff["flagged"]:
+        draft["requires_approval"] = True
     if _openai_enabled():
         draft["summary"] = enhance_with_openai(draft["summary"])
         draft["api_payload"]["summary"] = draft["summary"]

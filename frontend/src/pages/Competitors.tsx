@@ -4,16 +4,16 @@ import { apiClient } from '../api/client'
 import type { Competitor } from '../api/client'
 import { useClientContext } from '../context/ClientContext'
 import { usePageClient } from '../hooks/usePageClient'
-import { Alert, Badge, EmptyState, Loading, PageHeader, useConfirmDialog } from '../components/shared'
+import { Alert, Badge, EmptyState, Loading, Modal, PageHeader, useConfirmDialog } from '../components/shared'
 
 /**
  * Competitors — watch what nearby competitors do (categories, review
  * growth, posting rhythm) and spot what the client is missing.
  *
  * Two ways in: manual add (below) or a DataForSEO Maps lookup when the
- * API is configured in Settings. There is no edit endpoint in the
- * backend (app.py has GET / POST / DELETE / dataforseo only), so tracked
- * competitors are added and removed, not edited — same as the old page.
+ * API is configured in Settings. Numbers can be updated later (the
+ * "Update" button) — every review-count/rating change records a trend
+ * snapshot, so growth is a history, not a single number.
  */
 interface CompetitorForm {
   name: string
@@ -26,6 +26,12 @@ interface CompetitorForm {
   services: string
   offers: string
   post_topics: string
+  review_responses: string
+  photos_videos: string
+  customer_questions: string
+  comp_doing: string
+  client_missing: string
+  improve_test: string
 }
 
 const EMPTY_FORM: CompetitorForm = {
@@ -39,6 +45,25 @@ const EMPTY_FORM: CompetitorForm = {
   services: '',
   offers: '',
   post_topics: '',
+  review_responses: '',
+  photos_videos: '',
+  customer_questions: '',
+  comp_doing: '',
+  client_missing: '',
+  improve_test: '',
+}
+
+interface EditForm {
+  rating: string
+  review_count: string
+  posting_freq: string
+  notes: string
+  review_responses: string
+  photos_videos: string
+  customer_questions: string
+  comp_doing: string
+  client_missing: string
+  improve_test: string
 }
 
 export default function Competitors() {
@@ -50,6 +75,19 @@ export default function Competitors() {
   const [ok, setOk] = useState('')
   const [form, setForm] = useState<CompetitorForm>(EMPTY_FORM)
   const [dfsForm, setDfsForm] = useState({ keyword: '', location: '' })
+  const [editing, setEditing] = useState<Competitor | null>(null)
+  const [edit, setEdit] = useState<EditForm>({
+    rating: '',
+    review_count: '',
+    posting_freq: '',
+    notes: '',
+    review_responses: '',
+    photos_videos: '',
+    customer_questions: '',
+    comp_doing: '',
+    client_missing: '',
+    improve_test: '',
+  })
   const { ask, dialog } = useConfirmDialog()
 
   const load = useCallback(() => {
@@ -103,6 +141,29 @@ export default function Competitors() {
   const fetchDfs = wrap(async () => {
     const d = await apiClient.fetchCompetitorsDataForSeo(slug, dfsForm.keyword, dfsForm.location)
     return `${d.added} competitors found via DataForSEO.`
+  })
+
+  const startEdit = (c: Competitor) => {
+    setEditing(c)
+    setEdit({
+      rating: c.rating || '',
+      review_count: c.review_count || '',
+      posting_freq: c.posting_freq || '',
+      notes: c.notes || '',
+      review_responses: c.review_responses || '',
+      photos_videos: c.photos_videos || '',
+      customer_questions: c.customer_questions || '',
+      comp_doing: c.comp_doing || '',
+      client_missing: c.client_missing || '',
+      improve_test: c.improve_test || '',
+    })
+  }
+
+  const saveEdit = wrap(async () => {
+    if (!editing) return null
+    await apiClient.updateCompetitor(slug, editing.id, { ...edit })
+    setEditing(null)
+    return 'Competitor updated — review-count/rating change recorded as a trend snapshot.'
   })
 
   const pageErr = clientsError || err
@@ -244,6 +305,60 @@ export default function Competitors() {
               onChange={(e) => setForm({ ...form, post_topics: e.target.value })}
             />
           </div>
+          <div className="field">
+            <label>Review responses</label>
+            <input
+              type="text"
+              value={form.review_responses}
+              onChange={(e) => setForm({ ...form, review_responses: e.target.value })}
+              placeholder="e.g. replies to most reviews"
+            />
+          </div>
+          <div className="field">
+            <label>Photos / videos</label>
+            <input
+              type="text"
+              value={form.photos_videos}
+              onChange={(e) => setForm({ ...form, photos_videos: e.target.value })}
+              placeholder="e.g. 120 photos, 5 videos"
+            />
+          </div>
+          <div className="field full">
+            <label>Customer questions</label>
+            <input
+              type="text"
+              value={form.customer_questions}
+              onChange={(e) => setForm({ ...form, customer_questions: e.target.value })}
+              placeholder="e.g. asks about pricing, timings"
+            />
+          </div>
+          <div className="field full">
+            <label>What are they doing? (competitor)</label>
+            <textarea
+              rows={2}
+              value={form.comp_doing}
+              onChange={(e) => setForm({ ...form, comp_doing: e.target.value })}
+              placeholder="What this competitor does well"
+            />
+          </div>
+          <div className="field full">
+            <label>What is the client missing?</label>
+            <textarea
+              rows={2}
+              value={form.client_missing}
+              onChange={(e) => setForm({ ...form, client_missing: e.target.value })}
+              placeholder="Gaps vs this competitor"
+            />
+          </div>
+          <div className="field full">
+            <label>What should we improve / test?</label>
+            <textarea
+              rows={2}
+              value={form.improve_test}
+              onChange={(e) => setForm({ ...form, improve_test: e.target.value })}
+              placeholder="Next action to try"
+            />
+          </div>
           <div className="field full">
             <label>Notes — what are they doing better?</label>
             <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
@@ -275,48 +390,182 @@ export default function Competitors() {
                   <th>Services</th>
                   <th>Offers</th>
                   <th>Post topics</th>
+                  <th>Review replies</th>
+                  <th>Photos / videos</th>
+                  <th>Customer questions</th>
+                  <th>What to improve / test</th>
                   <th>Notes</th>
                   <th>Source</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                {comps.map((c) => (
-                  <tr key={c.id}>
-                    <td>
-                      <strong>
-                        {c.maps_url ? (
-                          <a href={c.maps_url} target="_blank" rel="noreferrer">
-                            {c.name}
-                          </a>
-                        ) : (
-                          c.name
+                {comps.map((c) => {
+                  const snaps = c.snapshots || []
+                  const first = snaps[0]?.review_count
+                  const last = snaps[snaps.length - 1]?.review_count
+                  const trend =
+                    snaps.length > 1 && first !== last ? `${first} → ${last} (${snaps.length} checks)` : null
+                  return (
+                    <tr key={c.id}>
+                      <td>
+                        <strong>
+                          {c.maps_url ? (
+                            <a href={c.maps_url} target="_blank" rel="noreferrer">
+                              {c.name}
+                            </a>
+                          ) : (
+                            c.name
+                          )}
+                        </strong>
+                        {c.comp_doing && (
+                          <>
+                            <br />
+                            <span className="muted">Doing: {c.comp_doing}</span>
+                          </>
                         )}
-                      </strong>
-                    </td>
-                    <td>{c.rating || '—'}</td>
-                    <td>{c.review_count || '—'}</td>
-                    <td className="muted">{c.categories || '—'}</td>
-                    <td className="muted">{c.posting_freq || '—'}</td>
-                    <td className="muted">{c.services || '—'}</td>
-                    <td className="muted">{c.offers || '—'}</td>
-                    <td className="muted">{c.post_topics || '—'}</td>
-                    <td className="muted">{c.notes || '—'}</td>
-                    <td>
-                      <Badge value={c.source} />
-                    </td>
-                    <td>
-                      <button className="btn small danger" onClick={() => void remove(c.id)}>
-                        Remove
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                        {c.client_missing && (
+                          <>
+                            <br />
+                            <span className="muted">Client missing: {c.client_missing}</span>
+                          </>
+                        )}
+                      </td>
+                      <td>{c.rating || '—'}</td>
+                      <td>
+                        {c.review_count || '—'}
+                        {trend && (
+                          <>
+                            <br />
+                            <span className="muted">trend: {trend}</span>
+                          </>
+                        )}
+                      </td>
+                      <td className="muted">{c.categories || '—'}</td>
+                      <td className="muted">{c.posting_freq || '—'}</td>
+                      <td className="muted">{c.services || '—'}</td>
+                      <td className="muted">{c.offers || '—'}</td>
+                      <td className="muted">{c.post_topics || '—'}</td>
+                      <td className="muted">{c.review_responses || '—'}</td>
+                      <td className="muted">{c.photos_videos || '—'}</td>
+                      <td className="muted">{c.customer_questions || '—'}</td>
+                      <td className="muted">{c.improve_test || '—'}</td>
+                      <td className="muted">{c.notes || '—'}</td>
+                      <td>
+                        <Badge value={c.source} />
+                      </td>
+                      <td>
+                        <div className="row-actions">
+                          <button className="btn small" onClick={() => startEdit(c)}>
+                            Update
+                          </button>
+                          <button className="btn small danger" onClick={() => void remove(c.id)}>
+                            Remove
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
+
+      {editing && (
+        <Modal title={`Update ${editing.name}`} onClose={() => setEditing(null)} wide>
+          <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+            Review count ya rating badlo to trend snapshot record ho jayega — growth history banti rahegi.
+          </p>
+          <div className="form-grid">
+            <div className="field">
+              <label>Rating</label>
+              <input
+                type="text"
+                value={edit.rating}
+                onChange={(e) => setEdit({ ...edit, rating: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label>Review count</label>
+              <input
+                type="text"
+                value={edit.review_count}
+                onChange={(e) => setEdit({ ...edit, review_count: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label>Posting frequency</label>
+              <input
+                type="text"
+                value={edit.posting_freq}
+                onChange={(e) => setEdit({ ...edit, posting_freq: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label>Review responses</label>
+              <input
+                type="text"
+                value={edit.review_responses}
+                onChange={(e) => setEdit({ ...edit, review_responses: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label>Photos / videos</label>
+              <input
+                type="text"
+                value={edit.photos_videos}
+                onChange={(e) => setEdit({ ...edit, photos_videos: e.target.value })}
+              />
+            </div>
+            <div className="field full">
+              <label>Customer questions</label>
+              <input
+                type="text"
+                value={edit.customer_questions}
+                onChange={(e) => setEdit({ ...edit, customer_questions: e.target.value })}
+              />
+            </div>
+            <div className="field full">
+              <label>What are they doing?</label>
+              <textarea
+                rows={2}
+                value={edit.comp_doing}
+                onChange={(e) => setEdit({ ...edit, comp_doing: e.target.value })}
+              />
+            </div>
+            <div className="field full">
+              <label>What is the client missing?</label>
+              <textarea
+                rows={2}
+                value={edit.client_missing}
+                onChange={(e) => setEdit({ ...edit, client_missing: e.target.value })}
+              />
+            </div>
+            <div className="field full">
+              <label>What should we improve / test?</label>
+              <textarea
+                rows={2}
+                value={edit.improve_test}
+                onChange={(e) => setEdit({ ...edit, improve_test: e.target.value })}
+              />
+            </div>
+            <div className="field full">
+              <label>Notes</label>
+              <textarea rows={2} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} />
+            </div>
+          </div>
+          <div className="form-actions">
+            <button className="btn primary" onClick={() => void saveEdit()}>
+              Save update
+            </button>
+            <button className="btn" onClick={() => setEditing(null)}>
+              Cancel
+            </button>
+          </div>
+        </Modal>
+      )}
     </>
   )
 }

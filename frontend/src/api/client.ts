@@ -105,6 +105,29 @@ export interface Activity {
   [key: string]: unknown
 }
 
+/** Per-client summary — the 12 tracked items from PDF Section 8. */
+export interface ClientSummary {
+  posts_published: number
+  keywords_targeted: number
+  services_updated: number
+  categories_updated: number
+  reviews_received: number
+  reviews_replied: number
+  images_uploaded: number
+  videos_uploaded: number
+  offers_published: number
+  profile_changes: number
+  issues_identified: number
+  pending_approvals: number
+  [key: string]: unknown
+}
+
+export interface SummaryResponse {
+  ok: boolean
+  summary: ClientSummary
+  labels: { key: string; label: string }[]
+}
+
 export interface TrackerResponse {
   ok: boolean
   activities: Activity[]
@@ -127,6 +150,15 @@ export interface PipelineResponse {
 }
 
 /** One tracked competitor (manual entry or DataForSEO lookup). */
+export interface CompetitorSnapshot {
+  id: number
+  competitor_id: number
+  review_count?: string
+  rating?: string
+  recorded_at?: string
+  [key: string]: unknown
+}
+
 export interface Competitor {
   id: number
   client_slug: string
@@ -140,6 +172,13 @@ export interface Competitor {
   services?: string
   offers?: string
   post_topics?: string
+  review_responses?: string
+  photos_videos?: string
+  customer_questions?: string
+  comp_doing?: string
+  client_missing?: string
+  improve_test?: string
+  snapshots?: CompetitorSnapshot[]
   source?: 'manual' | 'dataforseo' | string
   [key: string]: unknown
 }
@@ -210,6 +249,7 @@ export interface QueuePost {
   summary?: string
   status: 'draft' | 'approved' | 'scheduled' | 'published' | 'failed' | string
   requires_approval?: number
+  stuffing_flag?: number
   post_type?: string
   keyword?: string
   scheduled_date?: string
@@ -535,6 +575,9 @@ export const apiClient = {
   transitionActivity: (id: number, status: string) =>
     req<ApiResponse>('POST', `/tracker/${id}/transition`, { status }),
 
+  /** Per-client summary — the 12 tracked items from PDF Section 8. */
+  getSummary: (slug: string) => req<SummaryResponse>('GET', `/summary/${slug}`),
+
   /** App settings (dry-run flag, integrations, per-client auto-publish). */
   getSettings: () => req<SettingsResponse>('GET', '/settings'),
 
@@ -642,6 +685,10 @@ export const apiClient = {
   updateOptimization: (slug: string, id: number, body: Record<string, unknown>) =>
     req<ApiResponse>('PATCH', `/optimizations/${slug}/${id}`, body),
 
+  /** Apply an APPROVED optimization to Google — backend enforces the same dry-run + approval gates as publishing. */
+  applyOptimization: (slug: string, id: number) =>
+    req<ApiResponse>('POST', `/optimizations/${slug}/${id}/apply`),
+
   /** Delete an optimization proposal. */
   deleteOptimization: (slug: string, id: number) =>
     req<ApiResponse>('DELETE', `/optimizations/${slug}/${id}`),
@@ -662,6 +709,10 @@ export const apiClient = {
   /** Add a competitor manually. */
   addCompetitor: (slug: string, body: Record<string, unknown>) =>
     req<ApiResponse>('POST', `/competitors/${slug}`, body),
+
+  /** Update a tracked competitor — numbers change records a trend snapshot. */
+  updateCompetitor: (slug: string, id: number, body: Record<string, unknown>) =>
+    req<ApiResponse>('PATCH', `/competitors/${slug}/${id}`, body),
 
   /** Remove a tracked competitor. */
   deleteCompetitor: (slug: string, id: number) =>

@@ -36,8 +36,8 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 
 const LINKS = {
   gbp: 'https://business.google.com',
-  cloudCredentials: 'https://console.cloud.google.com/apis/credentials?project=gmb-automation-51010103',
-  cloudConsent: 'https://console.cloud.google.com/apis/credentials/consent?project=gmb-automation-51010103',
+  cloudCredentials: 'https://console.cloud.google.com/apis/credentials?project=gmb-automation-516616',
+  cloudConsent: 'https://console.cloud.google.com/apis/credentials/consent?project=gmb-automation-516616',
   cloudHome: 'https://console.cloud.google.com',
   prereqs: 'https://developers.google.com/my-business/content/prereqs#request-access',
   faq: 'https://developers.google.com/my-business/content/faq',
@@ -65,7 +65,7 @@ export default function GoLive() {
             <ExtLink href={LINKS.gbp}>business.google.com</ExtLink>
           </li>
           <li>
-            Google Cloud Console — project gmb-automation-51010103 (OAuth client + test users):{' '}
+            Google Cloud Console — project gmb-automation-516616 (OAuth client + test users):{' '}
             <ExtLink href={LINKS.cloudCredentials}>Cloud Console — Credentials</ExtLink>
             {' · '}
             <ExtLink href={LINKS.cloudConsent}>Consent screen</ExtLink>

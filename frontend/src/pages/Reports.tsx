@@ -226,7 +226,10 @@ export default function Reports() {
             </div>
           ))}
         </div>
-        <h3 className="spaced">Activity this period</h3>
+        <h3 className="spaced">
+          Activity this period{' '}
+          <span className="sub">Blank chhodo to tracker se auto bhar jayega (source: tracker) — apna number daalo to wahi chalega</span>
+        </h3>
         <div className="form-grid">
           {actKeys.map((k) => (
             <div className="field" key={k}>
@@ -235,7 +238,10 @@ export default function Reports() {
             </div>
           ))}
         </div>
-        <h3 className="spaced">SEO notes</h3>
+        <h3 className="spaced">
+          SEO notes{' '}
+          <span className="sub">Keywords targeted aur competitor notes blank hon to tracker se auto bhar jayenge</span>
+        </h3>
         <div className="form-grid">
           <div className="field">
             <label>Keywords targeted</label>

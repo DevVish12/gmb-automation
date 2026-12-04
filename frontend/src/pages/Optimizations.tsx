@@ -89,6 +89,18 @@ export default function Optimizations() {
     return 'Deleted.'
   })
 
+  const apply = wrap(async (o: Optimization) => {
+    const confirmed = await ask({
+      title: 'Apply this to Google now?',
+      message:
+        'The live Business Profile changes right away. Category or description changes can trigger re-verification by Google. Only approved proposals can be applied, and the backend refuses while dry-run is ON.',
+      confirmLabel: 'Apply to Google',
+    })
+    if (!confirmed) return null
+    const d = await apiClient.applyOptimization(slug, o.id)
+    return (typeof d.message === 'string' && d.message) || 'Applied to Google.'
+  })
+
   if (clientsLoading && !clientsError) return <Loading />
   if (clientsError)
     return (
@@ -118,7 +130,7 @@ export default function Optimizations() {
       {dialog}
       <PageHeader
         title="Profile Optimizations"
-        subtitle="Category, service and description improvements — proposed here, approved by a human, then applied on Google by hand. The tool never changes the live profile on its own."
+        subtitle="Category, service and description improvements — proposed here, approved by a human, then applied to Google from here (approved proposals only; the backend refuses while dry-run is ON) or by hand on Google."
       />
       <Alert kind="error">{err}</Alert>
       <Alert kind="success">{ok}</Alert>
@@ -249,6 +261,11 @@ export default function Optimizations() {
                           <button className="btn small danger" onClick={() => remove(o.id)}>
                             Delete
                           </button>
+                          {o.status === 'approved' && (
+                            <button className="btn small success" onClick={() => void apply(o)}>
+                              Apply to Google
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}

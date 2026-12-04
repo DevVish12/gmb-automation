@@ -59,7 +59,8 @@ class Tracker:
                 scheduled_date TEXT, post_type TEXT, topic TEXT, keyword TEXT,
                 summary TEXT, topic_type TEXT, cta_type TEXT, cta_url TEXT,
                 status TEXT DEFAULT 'draft', requires_approval INTEGER DEFAULT 0,
-                gmb_post_name TEXT DEFAULT '', published_at TEXT, created_at TEXT);
+                gmb_post_name TEXT DEFAULT '', published_at TEXT, created_at TEXT,
+                stuffing_flag INTEGER DEFAULT 0);
             CREATE TABLE IF NOT EXISTS reviews(
                 review_name TEXT PRIMARY KEY, client_slug TEXT, reviewer TEXT,
                 stars INTEGER, text TEXT, create_time TEXT, update_time TEXT,
@@ -81,7 +82,14 @@ class Tracker:
                 name TEXT, maps_url TEXT DEFAULT '', rating TEXT DEFAULT '',
                 review_count TEXT DEFAULT '', categories TEXT DEFAULT '',
                 posting_freq TEXT DEFAULT '', notes TEXT DEFAULT '',
-                source TEXT DEFAULT 'manual', added_at TEXT);
+                source TEXT DEFAULT 'manual', added_at TEXT,
+                review_responses TEXT DEFAULT '', photos_videos TEXT DEFAULT '',
+                customer_questions TEXT DEFAULT '', comp_doing TEXT DEFAULT '',
+                client_missing TEXT DEFAULT '', improve_test TEXT DEFAULT '');
+            CREATE TABLE IF NOT EXISTS competitor_snapshots(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, competitor_id INTEGER,
+                review_count TEXT DEFAULT '', rating TEXT DEFAULT '',
+                recorded_at TEXT);
             CREATE TABLE IF NOT EXISTS reports(
                 id INTEGER PRIMARY KEY AUTOINCREMENT, client_slug TEXT,
                 period_start TEXT, period_end TEXT, html_path TEXT,
@@ -103,6 +111,12 @@ class Tracker:
                 c.execute("ALTER TABLE clients ADD COLUMN owner_id INTEGER")
             if "is_demo" not in cols:
                 c.execute("ALTER TABLE clients ADD COLUMN is_demo INTEGER DEFAULT 0")
+            # Competitors: PDF Section 7 ke naye fields purani DBs me jodo.
+            comp_cols = {r[1] for r in c.execute("PRAGMA table_info(competitors)").fetchall()}
+            for col in ("review_responses", "photos_videos", "customer_questions",
+                        "comp_doing", "client_missing", "improve_test"):
+                if col not in comp_cols:
+                    c.execute(f"ALTER TABLE competitors ADD COLUMN {col} TEXT DEFAULT ''")
             # Demo client hamesha demo-marked rahe (kabhi delete nahi hota, sirf filter hota hai).
             c.execute("UPDATE clients SET is_demo=1 WHERE slug='sharma-dental-clinic'")
 
@@ -236,13 +250,14 @@ class Tracker:
         with self._lock, self._conn() as c:
             cur = c.execute(
                 """INSERT INTO posts(client_slug,scheduled_date,post_type,topic,keyword,
-                   summary,topic_type,cta_type,cta_url,status,requires_approval,created_at)
-                   VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+                   summary,topic_type,cta_type,cta_url,status,requires_approval,stuffing_flag,created_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (data["client_slug"], data.get("scheduled_date", ""),
                  data.get("post_type", ""), data.get("topic", ""), data.get("keyword", ""),
                  data.get("summary", ""), data.get("topic_type", "STANDARD"),
                  data.get("cta_type", "LEARN_MORE"), data.get("cta_url", ""),
                  data.get("status", "draft"), int(data.get("requires_approval", 0)),
+                 int(data.get("stuffing_flag", 0) or data.get("keyword_stuffing", 0)),
                  self.now()))
             return cur.lastrowid
 
@@ -265,7 +280,7 @@ class Tracker:
     def update_post(self, pid: int, **fields):
         allowed = {"scheduled_date", "post_type", "topic", "keyword", "summary",
                    "topic_type", "cta_type", "cta_url", "status", "requires_approval",
-                   "gmb_post_name", "published_at",
+                   "gmb_post_name", "published_at", "stuffing_flag",
                    # PDF Section 4 post fields
                    "intent", "problem", "offer_details", "creative_id"}
         sets, vals = [], []
@@ -345,6 +360,14 @@ class Tracker:
             return [dict(r) for r in c.execute(
                 "SELECT * FROM media WHERE client_slug=? ORDER BY scheduled_date", (slug,))]
 
+    def get_due_media(self) -> list[dict]:
+        """Planned media jinki scheduled date aa gayi (PDF Section 3:
+        regular upload schedule — posts ki tarah scheduler se publish)."""
+        with self._lock, self._conn() as c:
+            return [dict(r) for r in c.execute(
+                "SELECT * FROM media WHERE status='planned' AND scheduled_date != ''"
+                " AND scheduled_date <= date('now') ORDER BY scheduled_date")]
+
     def update_media(self, mid: int, **fields):
         allowed = {"kind", "note", "caption", "file_url", "status", "scheduled_date",
                    "published_at", "visual_category"}
@@ -407,20 +430,71 @@ class Tracker:
         with self._lock, self._conn() as c:
             cur = c.execute(
                 """INSERT INTO competitors(client_slug,name,maps_url,rating,review_count,
-                   categories,posting_freq,notes,source,services,offers,post_topics,added_at)
-                   VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                   categories,posting_freq,notes,source,services,offers,post_topics,
+                   review_responses,photos_videos,customer_questions,comp_doing,
+                   client_missing,improve_test,added_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (data["client_slug"], data.get("name", ""), data.get("maps_url", ""),
                  data.get("rating", ""), data.get("review_count", ""),
                  data.get("categories", ""), data.get("posting_freq", ""),
                  data.get("notes", ""), data.get("source", "manual"),
                  data.get("services", ""), data.get("offers", ""),
-                 data.get("post_topics", ""), self.now()))
-            return cur.lastrowid
+                 data.get("post_topics", ""),
+                 data.get("review_responses", ""), data.get("photos_videos", ""),
+                 data.get("customer_questions", ""), data.get("comp_doing", ""),
+                 data.get("client_missing", ""), data.get("improve_test", ""),
+                 self.now()))
+            cid = cur.lastrowid
+        # Pehla snapshot — review-count trend ki shuruaat.
+        self.record_competitor_snapshot(cid, data.get("review_count", ""),
+                                        data.get("rating", ""))
+        return cid
+
+    def record_competitor_snapshot(self, cid: int, review_count="", rating=""):
+        """Review count/rating ka ek time-stamped snapshot — trend ke liye.
+        Single snapshot nahi, history banti hai."""
+        with self._lock, self._conn() as c:
+            c.execute(
+                "INSERT INTO competitor_snapshots(competitor_id,review_count,rating,recorded_at)"
+                " VALUES(?,?,?,?)",
+                (cid, str(review_count or ""), str(rating or ""), self.now()))
+
+    def get_competitor_snapshots(self, cid: int) -> list[dict]:
+        with self._lock, self._conn() as c:
+            return [dict(r) for r in c.execute(
+                "SELECT * FROM competitor_snapshots WHERE competitor_id=? ORDER BY recorded_at, id",
+                (cid,))]
+
+    def update_competitor(self, cid: int, **fields):
+        allowed = {"name", "maps_url", "rating", "review_count", "categories",
+                   "posting_freq", "notes", "services", "offers", "post_topics",
+                   "review_responses", "photos_videos", "customer_questions",
+                   "comp_doing", "client_missing", "improve_test"}
+        sets, vals = [], []
+        for k, v in fields.items():
+            if k in allowed:
+                sets.append(f"{k}=?"); vals.append(v)
+        if not sets:
+            return False
+        with self._lock, self._conn() as c:
+            cur = c.execute(
+                f"UPDATE competitors SET {', '.join(sets)} WHERE id=?", vals + [cid])
+            ok = cur.rowcount > 0
+        # Review count ya rating badla to naya snapshot — trend banta rahe.
+        if ok and ("review_count" in fields or "rating" in fields):
+            cur_vals = self.get_competitor(cid) or {}
+            self.record_competitor_snapshot(
+                cid, fields.get("review_count", cur_vals.get("review_count", "")),
+                fields.get("rating", cur_vals.get("rating", "")))
+        return ok
 
     def get_competitors(self, slug) -> list[dict]:
         with self._lock, self._conn() as c:
-            return [dict(r) for r in c.execute(
+            comps = [dict(r) for r in c.execute(
                 "SELECT * FROM competitors WHERE client_slug=? ORDER BY added_at DESC", (slug,))]
+        for comp in comps:
+            comp["snapshots"] = self.get_competitor_snapshots(comp["id"])
+        return comps
 
     def delete_competitor(self, cid: int):
         with self._lock, self._conn() as c:

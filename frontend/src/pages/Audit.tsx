@@ -25,10 +25,12 @@ const FIELDS: [string, string, string][] = [
   ['nap_name', 'Name matches everywhere (NAP)', 'checkbox'],
   ['nap_address', 'Address matches everywhere (NAP)', 'checkbox'],
   ['nap_phone', 'Phone matches everywhere (NAP)', 'checkbox'],
+  ['website_name', 'Business name as shown on the website', 'text'],
+  ['website_phone', 'Phone number as shown on the website', 'text'],
 ]
 
 /**
- * The 10 health checks behind the score — the finding areas `gmb/audit.py`
+ * The 14 health checks behind the score — the finding areas `gmb/audit.py`
  * can report on. A check passes when the audit found nothing in that
  * area; a failed check lists how many findings it has. Display only,
  * derived from the existing audit result — no new backend needed.
@@ -44,6 +46,10 @@ const HEALTH_CHECKS: { area: string; label: string }[] = [
   { area: 'Reviews', label: 'Reviews (count, rating, replies)' },
   { area: 'NAP Consistency', label: 'NAP consistency' },
   { area: 'Local Relevance', label: 'Local relevance (service city)' },
+  { area: 'Keyword Usage', label: 'Target keywords used in profile' },
+  { area: 'Review Response Quality', label: 'Review reply quality (personalized, not repeated)' },
+  { area: 'Website Consistency', label: 'Website name/phone matches profile' },
+  { area: 'Competitor Comparison', label: 'Competitor comparison (rating, reviews, posting)' },
 ]
 
 /* OpenGMB status tones (tokens.ts): good / warn / bad pairs. Literals (not

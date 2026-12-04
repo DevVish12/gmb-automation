@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiClient } from '../api/client'
-import type { Activity } from '../api/client'
+import type { Activity, SummaryResponse } from '../api/client'
 import { useClientContext } from '../context/ClientContext'
 import { usePageClient } from '../hooks/usePageClient'
-import { Alert, Badge, EmptyState, Loading, PageHeader } from '../components/shared'
+import { Alert, Badge, EmptyState, Loading, PageHeader, Stat } from '../components/shared'
 
 /**
  * Activity Tracker — the master log of everything done for every client.
@@ -56,6 +56,7 @@ export default function Tracker() {
   const slug = usePageClient()
   const [acts, setActs] = useState<Activity[]>([])
   const [statuses, setStatuses] = useState<string[]>([])
+  const [summary, setSummary] = useState<SummaryResponse | null>(null)
   const [fClient, setFClient] = useState('')
   const [fClientPicked, setFClientPicked] = useState(false)
   const [fStatus, setFStatus] = useState('')
@@ -77,6 +78,14 @@ export default function Tracker() {
         setStatuses(d.statuses)
       })
       .catch((e) => setErr(e instanceof Error ? e.message : 'Could not load the tracker'))
+    if (fClient) {
+      apiClient
+        .getSummary(fClient)
+        .then((d) => setSummary(d))
+        .catch(() => setSummary(null))
+    } else {
+      setSummary(null)
+    }
   }, [fClient, fStatus])
 
   useEffect(() => {
@@ -144,6 +153,20 @@ export default function Tracker() {
       />
       <Alert kind="error">{err}</Alert>
       <Alert kind="success">{ok}</Alert>
+
+      {summary && (
+        <div className="card">
+          <h3>
+            Client summary — 12 tracked items{' '}
+            <span className="sub">PDF Section 8 · all numbers from real work, nothing guessed</span>
+          </h3>
+          <div className="grid cols-4">
+            {summary.labels.map(({ key, label }) => (
+              <Stat key={key} label={label} value={Number(summary.summary[key] ?? 0)} />
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <h3>Log activity</h3>

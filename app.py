@@ -613,7 +613,28 @@ def api_disconnect(slug):
 AUDIT_FIELDS = ["name", "description", "primary_category", "phone", "website", "city",
                 "secondary_categories", "services", "photos_count", "videos_count",
                 "posts_last_30d", "review_count", "rating", "unanswered_reviews",
-                "hours_set", "nap_name", "nap_address", "nap_phone"]
+                "hours_set", "nap_name", "nap_address", "nap_phone",
+                "website_name", "website_phone"]
+
+
+def _parse_posting_per_month(freq: str) -> float:
+    """'2x per week' / 'daily' / '3 per month' jaisi free-text frequency ko
+    posts-per-month me badlo (competitor comparison ke liye, rough estimate)."""
+    s = (freq or "").lower().strip()
+    if not s:
+        return 0.0
+    import re as _re
+    m = _re.search(r"(\d+(?:\.\d+)?)", s)
+    n = float(m.group(1)) if m else 1.0
+    if "day" in s or "daily" in s or "roz" in s:
+        return n * 30.0
+    if "week" in s:
+        return n * 4.33
+    if "month" in s:
+        return n
+    if "year" in s:
+        return n / 12.0
+    return n  # number mila par unit nahi — per-month maan lo
 
 
 @app.route("/api/audit/<slug>", methods=["GET"])
@@ -700,6 +721,26 @@ def api_audit_run(slug):
         hs = d.get("hours_set", False)
         profile["hours_set"] = bool(hs) if isinstance(hs, bool) else str(hs).lower() in ("on", "true", "1")
         profile["source"] = "manual entry"
+    # PDF Section 1 ke naye checks ke liye local data inject karo (dono modes):
+    # tracked keywords (keyword usage), local reviews (reply quality),
+    # tracked competitors (comparison). Ye tool ke apne tables se aata hai,
+    # Google se nahi — isliye API mode me bhi available hai.
+    profile["target_keywords"] = [k["keyword"] for k in tracker.get_keywords(slug)]
+    local_revs = tracker.get_reviews(slug, only_pending=False)
+    if local_revs:
+        profile["replied_reviews"] = sum(1 for r in local_revs if r.get("has_reply"))
+        seen_hashes: dict[str, int] = {}
+        for r in local_revs:
+            h = (r.get("reply_hash") or "").strip()
+            if h:
+                seen_hashes[h] = seen_hashes.get(h, 0) + 1
+        profile["duplicate_replies"] = sum(1 for h, n in seen_hashes.items() if n > 1)
+    comps = tracker.get_competitors(slug)
+    if comps:
+        profile["competitor_ratings"] = [c.get("rating") for c in comps]
+        profile["competitor_review_counts"] = [c.get("review_count") for c in comps]
+        profile["competitor_posting_per_month"] = [
+            _parse_posting_per_month(c.get("posting_freq") or "") for c in comps]
     result = audit_mod.run_audit(profile)
     tracker.kv_set(f"audit:{slug}", json.dumps(result))
     tracker.log_activity(slug, f"Audit run — score {result['score']} ({result['grade']})",
@@ -744,10 +785,14 @@ def api_keywords_add(slug):
     d = jdata()
     if not (d.get("keyword") or "").strip():
         return err("keyword khaali hai", 400)
-    tracker.add_keyword(slug, (d.get("keyword") or "").strip(),
-                        d.get("ktype", "secondary"),
-                        (d.get("mapped_to") or "").strip(),
+    kw = (d.get("keyword") or "").strip()
+    ktype = d.get("ktype", "secondary")
+    mapped = (d.get("mapped_to") or "").strip()
+    tracker.add_keyword(slug, kw, ktype, mapped,
                         (d.get("volume") or "").strip())
+    # PDF Section 8: keywords targeted bhi tracker me log honi chahiye.
+    tracker.log_activity(slug, f"Keyword targeted: {kw} ({ktype})" + (f" → {mapped}" if mapped else ""),
+                         area="Keywords", status="Pending")
     return jsonify({"ok": True})
 
 
@@ -918,6 +963,13 @@ def api_queue_update(slug, pid):
             fields["creative_id"] = int(d.get("creative_id") or 0)
         except (TypeError, ValueError):
             fields["creative_id"] = 0
+    # PDF Section 4: summary edit hote hi keyword stuffing dobara check karo.
+    # Flagged text ko approval chahiye — block nahi, bas warning + approval.
+    if "summary" in fields:
+        stuff = content_mod.check_keyword_stuffing(fields["summary"], p.get("keyword") or "")
+        fields["stuffing_flag"] = 1 if stuff["flagged"] else 0
+        if stuff["flagged"]:
+            fields["requires_approval"] = 1
     tracker.update_post(pid, **fields)
     return jsonify({"ok": True})
 
@@ -974,7 +1026,9 @@ def try_publish_post(pid: int, slug: str) -> tuple[bool, str]:
     if p is None:
         return False, "Post nahi mili"
     if eff_dry_run():
-        return False, "DRY-RUN ON hai — pehle Settings me dry-run OFF karo (API approved hone ke baad)."
+        return False, ("DRY-RUN ON hai (locked) — dry-run Settings se band nahi hota. "
+                       "Ye sirf code change se hat-ta hai, Google approval (Basic Access) ke baad. "
+                       "Tab tak post manually publish karo (business.google.com).")
     if not auth.is_connected(slug):
         return False, "Client Google se connected nahi hai."
     if p.get("requires_approval") and p.get("status") not in ("approved", "scheduled"):
@@ -1038,6 +1092,10 @@ def api_reviews_check(slug):
                 rec.update({"reply_text": d["reply_text"], "reply_hash": d["reply_hash"],
                             "reply_status": "draft", "needs_human": int(d["needs_human"])})
                 tracker.save_review(rec)
+                # PDF Section 8: reviews received bhi tracker me log honi chahiye
+                # (scheduler wala check_reviews bhi yahi message log karta hai).
+                tracker.log_activity(slug, f"Naya review ({d.get('stars')}*): reply draft ready",
+                                     area="Reviews", status="Ready for QA")
     except Exception as e:
         state["error"] = f"Review check fail: {e}"
     return jsonify({"ok": True, "message": "Check started"})
@@ -1141,7 +1199,7 @@ def api_media_publish(slug, mid):
             "sourceUrl": m["file_url"],
             "description": m.get("caption", ""),
         })
-        tracker.update_media(mid, status="published")
+        tracker.update_media(mid, status="published", published_at=tracker.now())
         tracker.log_activity(slug, f"Media uploaded: {m.get('note')}", area="Media",
                              status="Published")
         return jsonify({"ok": True, "message": "Uploaded"})
@@ -1177,9 +1235,35 @@ def api_competitors_add(slug):
         "services": (d.get("services") or "").strip(),
         "offers": (d.get("offers") or "").strip(),
         "post_topics": (d.get("post_topics") or "").strip(),
+        # PDF Section 7 — review responses, photos/videos, customer questions,
+        # aur structured output (doing → missing → improve/test).
+        "review_responses": (d.get("review_responses") or "").strip(),
+        "photos_videos": (d.get("photos_videos") or "").strip(),
+        "customer_questions": (d.get("customer_questions") or "").strip(),
+        "comp_doing": (d.get("comp_doing") or "").strip(),
+        "client_missing": (d.get("client_missing") or "").strip(),
+        "improve_test": (d.get("improve_test") or "").strip(),
         "source": "manual",
     })
     return jsonify({"ok": True, "id": cid})
+
+
+@app.route("/api/competitors/<slug>/<int:cid>", methods=["PATCH"])
+def api_competitor_update(slug, cid):
+    if not _check_slug_access(slug):
+        return err("Client nahi mila", 404)
+    comp = tracker.get_competitor(cid)
+    if not comp or comp.get("client_slug") != slug:
+        return err("Competitor nahi mila", 404)
+    d = jdata()
+    fields = {k: (d.get(k) or "").strip() for k in
+              ("name", "maps_url", "rating", "review_count", "categories",
+               "posting_freq", "notes", "services", "offers", "post_topics",
+               "review_responses", "photos_videos", "customer_questions",
+               "comp_doing", "client_missing", "improve_test") if k in d}
+    if not tracker.update_competitor(cid, **fields):
+        return err("Competitor update fail hua", 400)
+    return jsonify({"ok": True})
 
 
 @app.route("/api/competitors/<slug>/<int:cid>", methods=["DELETE"])
@@ -1298,6 +1382,54 @@ def api_reports_performance(slug):
                         "error": "Google se live data nahi mila — API access/quota issue ho sakta hai (Basic Access approval ke baad try karo)."}), 200
 
 
+def _in_period(ts: str, ps: str, pe: str) -> bool:
+    """ISO timestamp/date string ka date part period ke andar hai ya nahi."""
+    d = (ts or "")[:10]
+    return bool(d) and ps <= d <= pe
+
+
+def _derive_report_numbers(slug: str, ps: str, pe: str) -> tuple[dict, dict]:
+    """Report ke Activity/SEO numbers tracker data se auto-derive karo
+    (PDF Section 9). Manual entry khaali ho to ye values use hoti hain —
+    manual value hamesha jeetta hai. Source 'tracker' label lagta hai."""
+    activity: dict = {}
+    posts = tracker.get_posts(slug)
+    activity["posts_published"] = sum(
+        1 for p in posts if p.get("status") == "published"
+        and _in_period(p.get("published_at") or "", ps, pe))
+    crs = workflow_mod.get_creatives(_wf_db(), slug)
+    activity["graphics_created"] = sum(
+        1 for c in crs if _in_period(c.get("created_at") or "", ps, pe))
+    media = tracker.get_media(slug)
+    activity["images_uploaded"] = sum(
+        1 for m in media if m.get("kind") == "photo" and m.get("status") == "published"
+        and _in_period(m.get("published_at") or "", ps, pe))
+    activity["videos_uploaded"] = sum(
+        1 for m in media if m.get("kind") == "video" and m.get("status") == "published"
+        and _in_period(m.get("published_at") or "", ps, pe))
+    opts = workflow_mod.get_optimizations(_wf_db(), slug)
+    activity["services_updated"] = sum(
+        1 for o in opts if o.get("opt_type") == "service" and o.get("status") == "applied"
+        and _in_period(o.get("updated_at") or "", ps, pe))
+    activity["categories_updated"] = sum(
+        1 for o in opts if o.get("opt_type") == "category" and o.get("status") == "applied"
+        and _in_period(o.get("updated_at") or "", ps, pe))
+    revs = tracker.get_reviews(slug, only_pending=False)
+    activity["reviews_received"] = sum(
+        1 for r in revs if _in_period(r.get("fetched_at") or "", ps, pe))
+    acts = tracker.get_activities(slug=slug)
+    activity["reviews_replied"] = sum(
+        1 for a in acts if a.get("area") == "Reviews"
+        and (a.get("activity") or "").startswith("Review reply sent")
+        and _in_period(a.get("created_at") or "", ps, pe))
+    seo = {"keywords_targeted": str(len(tracker.get_keywords(slug)))}
+    comps = tracker.get_competitors(slug)
+    if comps:
+        seo["competitor_notes"] = (f"{len(comps)} competitors tracked: "
+                                   + ", ".join(c.get("name", "") for c in comps if c.get("name")))
+    return activity, seo
+
+
 @app.route("/api/reports/<slug>/compile", methods=["POST"])
 def api_reports_compile(slug):
     c = get_client_or_404(slug)
@@ -1343,14 +1475,24 @@ def api_reports_compile(slug):
         if v and k not in perf:
             perf[k], sources[k] = v, "manual"
     act_in = d.get("activity") or {}
+    derived_act, derived_seo = _derive_report_numbers(slug, ps, pe)
     for k in ACT_KEYS:
         v = str(act_in.get(k, "")).strip()
         if v:
             activity[k], sources[k] = v, "manual"
+        elif k in derived_act:
+            # Manual khaali hai to tracker se auto-derive (source: tracker).
+            activity[k], sources[k] = derived_act[k], "tracker"
     seo_in = d.get("seo") or {}
     seo = {"keywords_targeted": (seo_in.get("keywords_targeted") or "").strip(),
            "new_opportunities": (seo_in.get("new_opportunities") or "").strip(),
            "competitor_notes": (seo_in.get("competitor_notes") or "").strip()}
+    if not seo["keywords_targeted"] and derived_seo.get("keywords_targeted"):
+        seo["keywords_targeted"] = derived_seo["keywords_targeted"]
+        sources["keywords_targeted"] = "tracker"
+    if not seo["competitor_notes"] and derived_seo.get("competitor_notes"):
+        seo["competitor_notes"] = derived_seo["competitor_notes"]
+        sources["competitor_notes"] = "tracker"
     np = d.get("next_plan") or {}
     changes = np.get("changes") or []
     if isinstance(changes, str):
@@ -1440,10 +1582,77 @@ def api_tracker_transition(aid):
     return jsonify({"ok": ok, "message": msg})
 
 
+# ================= CLIENT SUMMARY (PDF Section 8) =================
+# Central tracking sheet: har client ke 12 tracked items ek jagah —
+# sab real tables se derive hote hain, koi invented number nahi.
+SUMMARY_LABELS = [
+    ("posts_published", "Posts published"),
+    ("keywords_targeted", "Keywords targeted"),
+    ("services_updated", "Services added / optimized"),
+    ("categories_updated", "Categories updated"),
+    ("reviews_received", "Reviews received"),
+    ("reviews_replied", "Reviews responded to"),
+    ("images_uploaded", "Images uploaded"),
+    ("videos_uploaded", "Videos uploaded"),
+    ("offers_published", "Offers published"),
+    ("profile_changes", "Profile changes"),
+    ("issues_identified", "Issues identified"),
+    ("pending_approvals", "Pending client approvals"),
+]
+
+
+def _client_summary(slug: str) -> dict:
+    posts = tracker.get_posts(slug)
+    kws = tracker.get_keywords(slug)
+    opts = workflow_mod.get_optimizations(_wf_db(), slug)
+    revs = tracker.get_reviews(slug, only_pending=False)
+    media = tracker.get_media(slug)
+    saved_audit = tracker.kv_get(f"audit:{slug}")
+    issues = 0
+    if saved_audit:
+        try:
+            issues = int(json.loads(saved_audit).get("total") or 0)
+        except Exception:
+            issues = 0
+    pend = tracker.pending_approvals(slug)
+    return {
+        "posts_published": sum(1 for p in posts if p.get("status") == "published"),
+        "keywords_targeted": len(kws),
+        "services_updated": sum(1 for o in opts
+                                if o.get("opt_type") == "service"
+                                and o.get("status") in ("approved", "applied")),
+        "categories_updated": sum(1 for o in opts
+                                  if o.get("opt_type") == "category"
+                                  and o.get("status") in ("approved", "applied")),
+        "reviews_received": len(revs),
+        "reviews_replied": sum(1 for r in revs
+                               if r.get("has_reply") or r.get("reply_status") == "sent"),
+        "images_uploaded": sum(1 for m in media
+                               if m.get("kind") == "photo" and m.get("status") == "published"),
+        "videos_uploaded": sum(1 for m in media
+                               if m.get("kind") == "video" and m.get("status") == "published"),
+        "offers_published": sum(1 for p in posts
+                                if p.get("post_type") == "offer" and p.get("status") == "published"),
+        "profile_changes": sum(1 for o in opts if o.get("status") == "applied"),
+        "issues_identified": issues,
+        "pending_approvals": sum(pend.values()),
+    }
+
+
+@app.route("/api/summary/<slug>", methods=["GET"])
+def api_summary_get(slug):
+    if not get_client_or_404(slug):
+        return err("Client nahi mila", 404)
+    return jsonify({"ok": True, "summary": _client_summary(slug),
+                    "labels": [{"key": k, "label": v} for k, v in SUMMARY_LABELS]})
+
+
 # ================= WORKFLOW (PDF Sections 2.2/2.3/2.4, 5, 10, 12) =================
-# Profile Optimization: category/service/description proposals. Tool live profile
-# khud kabhi nahi badalta — human approval ke baad operator Google par manually
-# apply karta hai. Creatives: brief + QA checklist. Pipeline: stage progression.
+# Profile Optimization: category/service/description proposals. Approved
+# proposals ko /apply se Google par live apply kiya ja sakta hai (dry-run +
+# connected gates ke saath); dry-run ON hai to apply refuse hota hai aur
+# operator Google par manually apply karta hai. Creatives: brief + QA
+# checklist. Pipeline: stage progression.
 
 def _wf_db():
     return str(BASE_DIR / CFG["app"].get("db_path", "gmb_automation.db"))
@@ -1501,6 +1710,74 @@ def api_opt_delete(slug, oid):
     if not workflow_mod.delete_optimization(_wf_db(), oid, slug):
         return err("Optimization nahi mili", 404)
     return jsonify({"ok": True})
+
+
+@app.route("/api/optimizations/<slug>/<int:oid>/apply", methods=["POST"])
+def api_opt_apply(slug, oid):
+    """APPROVED optimization ko Google par live apply karo (PDF 2.2/2.3/2.4).
+    Same gates as publish: dry-run OFF + connected + status 'approved'.
+    Dry-run ON hai to refuse — lock sirf code change se hat-ta hai, Settings se nahi.
+    Category/description change re-verification trigger kar sakta hai — isliye
+    ye action sirf approved proposals par, confirm karke hota hai."""
+    c = get_client_or_404(slug)
+    if not c:
+        return err("Client nahi mila", 404)
+    if eff_dry_run():
+        return jsonify({"ok": False,
+                        "message": "DRY-RUN ON hai (locked) — profile change Google par nahi bheja gaya. "
+                                   "Dry-run Settings se band nahi hota; ye sirf code change se hat-ta hai, "
+                                   "Google approval (Basic Access) ke baad."})
+    if not auth.is_connected(slug):
+        return jsonify({"ok": False, "message": "Client Google se connected nahi hai."})
+    opt = workflow_mod.get_optimization(_wf_db(), oid, slug)
+    if not opt:
+        return err("Optimization nahi mili", 404)
+    if opt.get("status") != "approved":
+        return jsonify({"ok": False,
+                        "message": "Pehle Approve karo — sirf approved proposal Google par apply hota hai."})
+    proposed = (opt.get("proposed_value") or "").strip()
+    if not proposed:
+        return jsonify({"ok": False, "message": "Proposed value khaali hai."})
+    try:
+        from gmb.api import GBPClient, normalize_location_name
+        api = GBPClient(auth.load_credentials(slug), dry_run=False)
+        loc_name = normalize_location_name(c["location_id"])
+        # Live location fetch karo — baaki fields (secondary categories,
+        # baaki services) waisi ki waisi rahen, sirf ye ek change jaye.
+        loc = api.get_location(loc_name)
+        otype = opt.get("opt_type")
+        if otype == "description":
+            body, mask = {"profile": {"description": proposed}}, "profile.description"
+        elif otype == "category":
+            cats = dict((loc.get("categories") or {}))
+            primary = dict(cats.get("primaryCategory") or {})
+            primary["displayName"] = proposed
+            cats["primaryCategory"] = primary
+            body, mask = {"categories": cats}, "categories"
+        elif otype == "service":
+            items = [dict(s) for s in (loc.get("serviceItems") or []) if isinstance(s, dict)]
+            item_name = (opt.get("item_name") or "").strip()
+            found = False
+            for s in items:
+                if (s.get("displayName") or "").strip().lower() == item_name.lower():
+                    s["description"] = proposed
+                    found = True
+                    break
+            if not found:
+                items.append({"displayName": item_name, "description": proposed})
+            body, mask = {"serviceItems": items}, "serviceItems"
+        else:
+            return jsonify({"ok": False, "message": f"Unknown type: {otype}"})
+        resp = api.patch_location(loc_name, body, mask)
+        if resp and resp.get("dry_run"):
+            return jsonify({"ok": False, "message": "API dry-run ne block kiya."})
+        workflow_mod.update_optimization(_wf_db(), oid, slug, {"status": "applied"})
+        tracker.log_activity(
+            slug, f"Optimization applied to Google ({otype}): {opt.get('item_name')}",
+            area="Optimization", status="Published")
+        return jsonify({"ok": True, "message": "Google par apply ho gaya."})
+    except Exception as e:
+        return jsonify({"ok": False, "message": f"Apply fail: {e}"})
 
 
 @app.route("/api/creatives/<slug>", methods=["GET"])
@@ -1700,5 +1977,6 @@ if __name__ == "__main__":
     host = (CFG.get("app") or {}).get("host", "127.0.0.1")
     print(f"UI kholo: http://{host}:{port}")
     if eff_dry_run():
-        print("MODE: DRY-RUN — Google par kuch publish nahi hoga (Settings me badlo, API approval ke baad).")
+        print("MODE: DRY-RUN — Google par kuch publish nahi hoga. Dry-run locked ON hai; "
+              "Settings se band nahi hota (sirf code change se hat-ta hai, API approval ke baad).")
     app.run(host=host, port=port, debug=False, use_reloader=False)

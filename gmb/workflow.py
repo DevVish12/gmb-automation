@@ -1,9 +1,12 @@
 """Workflow additions (PDF Sections 2.2/2.3/2.4, 5, 10, 12).
 
 - Profile Optimization records: category / service / description proposals.
-  Tool live profile khud kabhi nahi badalta — human approval ke baad
-  operator Google par manually apply karta hai (profile edits par
-  re-verification risk hota hai, isliye ye step hamesha human-checked).
+  Proposals need human approval; an APPROVED proposal can then be applied
+  to Google from the tool (POST /api/optimizations/<slug>/<id>/apply in
+  app.py) — behind the same gates as publishing (approved + connected +
+  dry-run OFF). Dry-run ON rehta hai to apply refuse hota hai. Category /
+  description changes re-verification trigger kar sakte hain, isliye apply
+  karne se pehle confirm dialog dikhta hai.
 - Creative briefs + QA checklist (Section 5).
 - Master tracker extra columns (Section 12) + post extra fields (Section 4).
 - Pipeline progression view (Section 10) — stages real data se derive hote hain.
@@ -87,7 +90,8 @@ def ensure_schema(db_path):
         for col, ddl in [("intent", "TEXT DEFAULT ''"),
                          ("problem", "TEXT DEFAULT ''"),
                          ("offer_details", "TEXT DEFAULT ''"),
-                         ("creative_id", "INTEGER DEFAULT 0")]:
+                         ("creative_id", "INTEGER DEFAULT 0"),
+                         ("stuffing_flag", "INTEGER DEFAULT 0")]:
             _add("posts", col, ddl)
         for col, ddl in [("keyword", "TEXT DEFAULT ''"),
                          ("topic", "TEXT DEFAULT ''"),
@@ -124,6 +128,13 @@ def get_optimizations(db_path, slug):
     with _LOCK, _conn(db_path) as c:
         return [dict(r) for r in c.execute(
             "SELECT * FROM optimizations WHERE client_slug=? ORDER BY id DESC", (slug,))]
+
+
+def get_optimization(db_path, oid, slug):
+    with _LOCK, _conn(db_path) as c:
+        r = c.execute(
+            "SELECT * FROM optimizations WHERE id=? AND client_slug=?", (oid, slug)).fetchone()
+        return dict(r) if r else None
 
 
 def update_optimization(db_path, oid, slug, fields):

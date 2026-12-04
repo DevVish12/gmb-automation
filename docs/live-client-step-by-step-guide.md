@@ -11,9 +11,9 @@
 ## Phase 0 — Taiyaari (ek baar, tumhare side)
 
 1. Site kholo: https://gmb-demo.duckdns.org/ — Dashboard dikhna chahiye.
-2. Settings me **dry-run ON** rakho (jab tak live test na ho jaye, OFF mat karo).
+2. Dry-run **ON aur locked** hai (Settings se OFF nahi hota — lock sirf code change se hat-ta hai, Google approval ke baad). Tab tak tool manual mode me kaam karta hai.
 3. Demo client "Sharma Dental Clinic" alag entry hai — real client se takrayega nahi. Real client aane par chaaho to Settings → Reset demo data se demo hata sakte ho (saaf-suthra rakhne ke liye).
-4. Google Cloud project ready rakho: `gmb-automation-51010103` (4 APIs already enabled).
+4. Google Cloud project ready rakho: `gmb-automation-516616` (4 APIs already enabled).
 
 ---
 

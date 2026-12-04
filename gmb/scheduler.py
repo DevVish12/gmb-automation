@@ -95,6 +95,51 @@ def publish_due_posts(tracker, cfg):
             log.error("[scheduler] post %s fail: %s", p["id"], e)
 
 
+def publish_due_media(tracker, cfg):
+    """Scheduled media upload karo — posts wale guards ke saath.
+    Sirf wahi items jinki scheduled_date aa gayi aur file_url hai;
+    bina date wale items sirf manual Upload button se jate hain."""
+    dry = _dry_run(cfg)
+    due = tracker.get_due_media()
+    if not due:
+        return
+    last_publish: dict[str, float] = {}
+    for m in due:
+        slug = m["client_slug"]
+        client, api = _client_api(slug, tracker, cfg)
+        if not api:
+            log.info("[scheduler] skip media %s: client '%s' connected nahi", m["id"], slug)
+            continue
+        if not m.get("file_url"):
+            log.info("[scheduler] skip media %s: file_url nahi hai", m["id"])
+            continue
+        key = slug
+        if time.time() - last_publish.get(key, 0) < 60:
+            log.info("[scheduler] media %s: rate limit — agli run me", m["id"])
+            continue
+        if dry:
+            log.warning("[scheduler] DRY-RUN: media %s upload nahi hui (dry_run=true)", m["id"])
+            continue
+        try:
+            resp = api.create_media(_location_parent(client), {
+                "mediaFormat": "VIDEO" if m["kind"] == "video" else "PHOTO",
+                "locationAssociation": {"category": "ADDITIONAL"},
+                "sourceUrl": m["file_url"],
+                "description": m.get("caption", ""),
+            })
+            if resp and not resp.get("dry_run"):
+                tracker.update_media(m["id"], status="published",
+                                     published_at=tracker.now())
+                tracker.log_activity(slug, f"Media uploaded: {m.get('note')}",
+                                     area="Media", status="Published")
+                last_publish[key] = time.time()
+                log.info("[scheduler] media %s published", m["id"])
+        except Exception as e:
+            tracker.log_activity(slug, f"Media upload FAILED: {m.get('note')} — {e}",
+                                 area="Media", status="In Progress")
+            log.error("[scheduler] media %s fail: %s", m["id"], e)
+
+
 def check_reviews(tracker, cfg):
     """Har connected client ke naye reviews poll karo + drafts banao."""
     from . import reviews as rev
@@ -144,6 +189,9 @@ def start(tracker, cfg):
     _scheduler.add_job(lambda: publish_due_posts(tracker, cfg), "interval",
                        minutes=int(sched_cfg.get("publish_check_minutes", 15)),
                        id="publish_due_posts", max_instances=1)
+    _scheduler.add_job(lambda: publish_due_media(tracker, cfg), "interval",
+                       minutes=int(sched_cfg.get("publish_check_minutes", 15)),
+                       id="publish_due_media", max_instances=1)
     _scheduler.add_job(lambda: check_reviews(tracker, cfg), "interval",
                        minutes=int(sched_cfg.get("review_check_minutes", 60)),
                        id="check_reviews", max_instances=1)

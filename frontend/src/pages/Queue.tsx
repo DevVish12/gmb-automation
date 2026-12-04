@@ -207,6 +207,9 @@ export default function Queue() {
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
               <Badge value={p.status} />
               <Badge value={p.post_type} tone="indigo" />
+              {p.stuffing_flag ? (
+                <Badge value="Keyword stuffing risk — approval needed" tone="red" />
+              ) : null}
               {p.keyword && (
                 <span className="muted" style={{ fontSize: 12.5 }}>
                   keyword: {p.keyword}
