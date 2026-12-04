@@ -86,6 +86,28 @@ export default function GoLive() {
       </div>
 
       <div className="card">
+        <h3>OAuth app status — abhi ka haal (2026-12-03, verified)</h3>
+        <ul className="list-disc space-y-1 pl-5 text-sm">
+          <li>
+            <strong>App published — In production.</strong> Koi bhi Google account connect kar sakta hai; test users
+            ki zaroorat nahi hai.
+          </li>
+          <li>
+            <strong>Scope verification: NOT required.</strong> Google ne confirm kiya — <code>business.manage</code>{' '}
+            non-sensitive scope hai, isliye koi scope verification, demo video ya review nahi chahiye.
+          </li>
+          <li>
+            <strong>Branding: verified + published.</strong> App naam (GMB Automation) + logo consent screen par
+            dikhte hain. Domain ownership Search Console se verify hai (TXT record DuckDNS par hai — use hatana mat).
+          </li>
+          <li>
+            <strong>Baaki hai: GBP Basic Access</strong> (neeche Step 3) — uske bina API quota zero hai aur live calls
+            fail hongi.
+          </li>
+        </ul>
+      </div>
+
+      <div className="card">
         <h3>
           Admin ka kaam (tum)
           <span className="sub">Setup, Google connect, audit, keywords, posts, reviews, reports — sab tum karoge.</span>
@@ -109,6 +131,10 @@ export default function GoLive() {
             </p>
           </Step>
           <Step n={2} title="OAuth app — pehle test users, phir publish">
+            <p>
+              ✅ <strong>Ho gaya:</strong> app publish ho chuka hai (In production) aur branding verified hai — test
+              users ki zaroorat nahi. Neeche steps reference ke liye hain, dobara karne ki zaroorat nahi.
+            </p>
             <ul className="list-disc space-y-1 pl-5">
               <li>
                 Jab tak app Testing mode me hai, sirf wahi log connect kar sakte hain jinki email test users me add hai.

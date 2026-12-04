@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import type { Activity, SummaryResponse } from '../api/client'
@@ -63,6 +63,11 @@ export default function Tracker() {
   const [err, setErr] = useState('')
   const [ok, setOk] = useState('')
   const [form, setForm] = useState<TrackerForm>(EMPTY_FORM)
+  // Stale-response guard: filter badalte hi purani request ka jawab aaye
+  // to use ignore karo — warna purane client ki rows naye filter ke neeche
+  // dikhti thi. Har load purana data clear bhi karta hai, taaki stale
+  // rows ek pal ke liye bhi galat client ke naam par na dikhen.
+  const reqId = useRef(0)
 
   // Default the filter to the selected client (honours ?client= deep
   // links); once the user picks a filter by hand, leave it alone.
@@ -71,20 +76,28 @@ export default function Tracker() {
   }, [slug, fClientPicked])
 
   const load = useCallback(() => {
+    const my = ++reqId.current
+    setActs([])
+    setSummary(null)
     apiClient
       .getTracker(fClient || undefined, fStatus || undefined)
       .then((d) => {
+        if (reqId.current !== my) return
         setActs(d.activities)
         setStatuses(d.statuses)
       })
-      .catch((e) => setErr(e instanceof Error ? e.message : 'Could not load the tracker'))
+      .catch((e) => {
+        if (reqId.current === my) setErr(e instanceof Error ? e.message : 'Could not load the tracker')
+      })
     if (fClient) {
       apiClient
         .getSummary(fClient)
-        .then((d) => setSummary(d))
-        .catch(() => setSummary(null))
-    } else {
-      setSummary(null)
+        .then((d) => {
+          if (reqId.current === my) setSummary(d)
+        })
+        .catch(() => {
+          if (reqId.current === my) setSummary(null)
+        })
     }
   }, [fClient, fStatus])
 
@@ -162,7 +175,12 @@ export default function Tracker() {
           </h3>
           <div className="grid cols-4">
             {summary.labels.map(({ key, label }) => (
-              <Stat key={key} label={label} value={Number(summary.summary[key] ?? 0)} />
+              <Stat
+                key={key}
+                label={label}
+                value={Number(summary.summary[key] ?? 0)}
+                sub={summary.sources?.[key]}
+              />
             ))}
           </div>
         </div>

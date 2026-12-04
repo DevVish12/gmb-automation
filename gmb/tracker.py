@@ -76,6 +76,9 @@ class Tracker:
                 id INTEGER PRIMARY KEY AUTOINCREMENT, client_slug TEXT,
                 activity TEXT, area TEXT DEFAULT '', status TEXT DEFAULT 'Pending',
                 owner TEXT DEFAULT '', due_date TEXT DEFAULT '', notes TEXT DEFAULT '',
+                keyword TEXT DEFAULT '', topic TEXT DEFAULT '', copy_text TEXT DEFAULT '',
+                creative TEXT DEFAULT '', qa_approval TEXT DEFAULT 'pending',
+                published TEXT DEFAULT '', proof TEXT DEFAULT '',
                 created_at TEXT, updated_at TEXT);
             CREATE TABLE IF NOT EXISTS competitors(
                 id INTEGER PRIMARY KEY AUTOINCREMENT, client_slug TEXT,
@@ -111,6 +114,17 @@ class Tracker:
                 c.execute("ALTER TABLE clients ADD COLUMN owner_id INTEGER")
             if "is_demo" not in cols:
                 c.execute("ALTER TABLE clients ADD COLUMN is_demo INTEGER DEFAULT 0")
+            # Activities: PDF Section 8/12 ke naye columns purani DBs me jodo.
+            # (Purana CREATE TABLE in columns ke bina bana tha, jabki
+            # log_activity inhe insert karta hai — fresh DB par seed/audit
+            # crash hota tha: "no column named keyword".)
+            act_cols = {r[1] for r in c.execute("PRAGMA table_info(activities)").fetchall()}
+            for col, ddl in (("keyword", "TEXT DEFAULT ''"), ("topic", "TEXT DEFAULT ''"),
+                             ("copy_text", "TEXT DEFAULT ''"), ("creative", "TEXT DEFAULT ''"),
+                             ("qa_approval", "TEXT DEFAULT 'pending'"),
+                             ("published", "TEXT DEFAULT ''"), ("proof", "TEXT DEFAULT ''")):
+                if col not in act_cols:
+                    c.execute(f"ALTER TABLE activities ADD COLUMN {col} {ddl}")
             # Competitors: PDF Section 7 ke naye fields purani DBs me jodo.
             comp_cols = {r[1] for r in c.execute("PRAGMA table_info(competitors)").fetchall()}
             for col in ("review_responses", "photos_videos", "customer_questions",
@@ -397,7 +411,16 @@ class Tracker:
             return cur.lastrowid
 
     def get_activities(self, slug: str | None = None, status: str | None = None) -> list[dict]:
-        q, args = "SELECT * FROM activities", []
+        # Exact duplicates collapse to one row: repeated audit pushes /
+        # reconnects used to log the same row many times (live tracker me
+        # ek hi finding 6 baar dikhta tha). GROUP BY over every user-visible
+        # column, MIN(id) keeps the earliest row. Legit rows that differ in
+        # ANY visible field stay separate.
+        cols = ("client_slug,activity,area,status,owner,due_date,notes,keyword,"
+                "topic,copy_text,creative,qa_approval,published,proof")
+        q = (f"SELECT MIN(id) AS id, {cols}, MIN(created_at) AS created_at,"
+             f" MAX(updated_at) AS updated_at FROM activities")
+        args: list = []
         wh = []
         if slug:
             wh.append("client_slug=?"); args.append(slug)
@@ -405,7 +428,7 @@ class Tracker:
             wh.append("status=?"); args.append(status)
         if wh:
             q += " WHERE " + " AND ".join(wh)
-        q += " ORDER BY updated_at DESC LIMIT 500"
+        q += f" GROUP BY {cols} ORDER BY updated_at DESC LIMIT 500"
         with self._lock, self._conn() as c:
             return [dict(r) for r in c.execute(q, args)]
 

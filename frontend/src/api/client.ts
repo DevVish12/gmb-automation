@@ -126,6 +126,9 @@ export interface SummaryResponse {
   ok: boolean
   summary: ClientSummary
   labels: { key: string; label: string }[]
+  /** Where each number comes from (e.g. "Keywords table") — so the
+   * summary reconciles with the visible rows. */
+  sources?: Record<string, string>
 }
 
 export interface TrackerResponse {

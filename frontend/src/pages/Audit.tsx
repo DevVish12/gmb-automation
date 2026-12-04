@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import type { AuditResult, Client } from '../api/client'
@@ -101,20 +101,35 @@ export default function Audit() {
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<Record<string, string | boolean>>({})
   const [running, setRunning] = useState(false)
+  // Stale-response guard: client badalte hi purani request ka jawab aaye
+  // to use ignore karo — warna purane client ka naam + connection state
+  // naye client ke card par dikhta tha. Har load purana client bhi clear
+  // karta hai, taaki stale card ek pal ke liye bhi na dikhe.
+  const reqId = useRef(0)
 
   const load = useCallback(() => {
     if (!slug) return
+    const my = ++reqId.current
     setErr('')
     setOk('')
     setResult(null)
+    setClient(null)
     apiClient
       .getClient(slug)
-      .then((c) => setClient(c.client ?? null))
-      .catch((e) => setErr(e instanceof Error ? e.message : 'Could not load client'))
+      .then((c) => {
+        if (reqId.current === my) setClient(c.client ?? null)
+      })
+      .catch((e) => {
+        if (reqId.current === my) setErr(e instanceof Error ? e.message : 'Could not load client')
+      })
     apiClient
       .getAudit(slug)
-      .then((a) => setResult(a.result))
-      .catch((e) => setErr(e instanceof Error ? e.message : 'Could not load audit'))
+      .then((a) => {
+        if (reqId.current === my) setResult(a.result)
+      })
+      .catch((e) => {
+        if (reqId.current === my) setErr(e instanceof Error ? e.message : 'Could not load audit')
+      })
   }, [slug])
 
   useEffect(() => {

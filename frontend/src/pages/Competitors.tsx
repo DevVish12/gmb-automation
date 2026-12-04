@@ -404,8 +404,18 @@ export default function Competitors() {
                   const snaps = c.snapshots || []
                   const first = snaps[0]?.review_count
                   const last = snaps[snaps.length - 1]?.review_count
+                  // Trend hamesha dikhao — ek snapshot par bhi, taaki pata
+                  // chale history ban rahi hai ya nahi. Pehle sirf 2+
+                  // snapshots par badlaav dikhta tha, isliye seeded demo
+                  // data par trend kahin dikhta hi nahi tha.
                   const trend =
-                    snaps.length > 1 && first !== last ? `${first} → ${last} (${snaps.length} checks)` : null
+                    snaps.length > 1
+                      ? first !== last
+                        ? `${first} → ${last} (${snaps.length} checks)`
+                        : `no change across ${snaps.length} checks`
+                      : snaps.length === 1
+                        ? '1 snapshot — update the review count to record the next one'
+                        : 'no snapshots yet'
                   return (
                     <tr key={c.id}>
                       <td>
@@ -434,12 +444,8 @@ export default function Competitors() {
                       <td>{c.rating || '—'}</td>
                       <td>
                         {c.review_count || '—'}
-                        {trend && (
-                          <>
-                            <br />
-                            <span className="muted">trend: {trend}</span>
-                          </>
-                        )}
+                        <br />
+                        <span className="muted">trend: {trend}</span>
                       </td>
                       <td className="muted">{c.categories || '—'}</td>
                       <td className="muted">{c.posting_freq || '—'}</td>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import type { Creative, QueuePost } from '../api/client'
@@ -47,16 +47,30 @@ export default function Queue() {
   const [schedId, setSchedId] = useState<number | null>(null)
   const [schedDate, setSchedDate] = useState('')
   const { ask, dialog } = useConfirmDialog()
+  // Stale-response guard: client badalte hi purani request ka jawab aaye
+  // to use ignore karo — warna purane client ki posts naye client ke
+  // neeche dikhti thi. Har load purani posts clear bhi karta hai, taaki
+  // stale posts ek pal ke liye bhi galat client ke naam par na dikhen.
+  const reqId = useRef(0)
 
   const load = useCallback(() => {
     if (!slug) return
+    const my = ++reqId.current
+    setPosts([])
+    setCreatives([])
     apiClient
       .getQueue(slug)
-      .then((d) => setPosts(d.posts))
-      .catch((e) => setErr(e instanceof Error ? e.message : 'Could not load the queue'))
+      .then((d) => {
+        if (reqId.current === my) setPosts(d.posts)
+      })
+      .catch((e) => {
+        if (reqId.current === my) setErr(e instanceof Error ? e.message : 'Could not load the queue')
+      })
     apiClient
       .getCreatives(slug)
-      .then((d) => setCreatives(d.creatives))
+      .then((d) => {
+        if (reqId.current === my) setCreatives(d.creatives)
+      })
       .catch(() => {
         /* creative names in the list are best-effort — the queue still works */
       })

@@ -589,7 +589,13 @@ def oauth_callback():
             flow.fetch_token(authorization_response=request.url)
             auth.save_credentials(slug, flow.credentials)
             tracker.update_client(slug, connected=1)
-            tracker.log_activity(slug, "Google OAuth connected", area="Onboarding", status="Verified")
+            # Ek hi connect ek hi baar log ho — reconnect par duplicate
+            # "Google OAuth connected" row nahi banni chahiye.
+            already = any(a.get("activity") == "Google OAuth connected"
+                          and a.get("area") == "Onboarding"
+                          for a in tracker.get_activities(slug=slug))
+            if not already:
+                tracker.log_activity(slug, "Google OAuth connected", area="Onboarding", status="Verified")
         except Exception as e:
             msg = f"OAuth fail: {e}"
             log.error("oauth fail %s: %s", slug, e)
@@ -757,14 +763,25 @@ def api_audit_push(slug):
     if not saved:
         return err("Audit pehle run karo", 400)
     result = json.loads(saved)
+    # Idempotent push: jo finding pehle se tracker me hai (same text +
+    # area), use dobara log mat karo — warna har click par har finding
+    # duplicate hoti thi (live tracker me ek hi finding 6 baar).
+    existing = {(a.get("activity"), a.get("area"))
+                for a in tracker.get_activities(slug=slug)}
     n = 0
+    skipped = 0
     for f in result["findings"]:
         if f["priority"] in ("High", "Medium"):
-            tracker.log_activity(slug, f"[{f['priority']}] {f['area']}: {f['issue']}",
+            text = f"[{f['priority']}] {f['area']}: {f['issue']}"
+            if (text, f["area"]) in existing:
+                skipped += 1
+                continue
+            tracker.log_activity(slug, text,
                                  area=f["area"], status="Pending", notes=f["action"])
+            existing.add((text, f["area"]))
             n += 1
-    log.info("audit push %s: %d activities", slug, n)
-    return jsonify({"ok": True, "pushed": n})
+    log.info("audit push %s: %d activities (%d skipped, already logged)", slug, n, skipped)
+    return jsonify({"ok": True, "pushed": n, "skipped": skipped})
 
 
 # ================= KEYWORDS =================
@@ -1600,6 +1617,24 @@ SUMMARY_LABELS = [
     ("pending_approvals", "Pending client approvals"),
 ]
 
+# Har summary number kahan se aaya — taaki number aur dikhne wali rows
+# reconcile hon (jaise "Keywords targeted 10" = Keywords table me 10
+# keywords, activity rows me sirf 1 keyword row hone par bhi).
+SUMMARY_SOURCES = {
+    "posts_published": "Content Queue — published posts",
+    "keywords_targeted": "Keywords table",
+    "services_updated": "Optimizations — approved / applied",
+    "categories_updated": "Optimizations — approved / applied",
+    "reviews_received": "Reviews inbox",
+    "reviews_replied": "Reviews inbox — replied",
+    "images_uploaded": "Media — published photos",
+    "videos_uploaded": "Media — published videos",
+    "offers_published": "Content Queue — published offer posts",
+    "profile_changes": "Optimizations — applied",
+    "issues_identified": "Latest audit",
+    "pending_approvals": "Approvals inbox",
+}
+
 
 def _client_summary(slug: str) -> dict:
     posts = tracker.get_posts(slug)
@@ -1644,7 +1679,8 @@ def api_summary_get(slug):
     if not get_client_or_404(slug):
         return err("Client nahi mila", 404)
     return jsonify({"ok": True, "summary": _client_summary(slug),
-                    "labels": [{"key": k, "label": v} for k, v in SUMMARY_LABELS]})
+                    "labels": [{"key": k, "label": v} for k, v in SUMMARY_LABELS],
+                    "sources": SUMMARY_SOURCES})
 
 
 # ================= WORKFLOW (PDF Sections 2.2/2.3/2.4, 5, 10, 12) =================
