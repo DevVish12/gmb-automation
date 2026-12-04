@@ -10,12 +10,84 @@ escaped the Markdown text into a <pre>, so the opened report showed
 literal '#', '**' and '##' characters.
 """
 import html
+import re
 from datetime import datetime
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPORTS_DIR = BASE_DIR / "reports"
 REPORTS_DIR.mkdir(exist_ok=True)
+
+# Style for reports rendered from stored Markdown (old format) — same
+# look as the HTML compile_report writes for new reports.
+_REPORT_STYLE = ("body{font-family:system-ui,sans-serif;max-width:800px;margin:0 auto;padding:24px}"
+                 ".src{color:#888;font-size:11px}h1{font-size:20px}h2{font-size:16px;margin-top:24px}"
+                 "li{margin:4px 0}")
+
+
+def markdown_to_html(md_text: str) -> str:
+    """Convert the small Markdown subset compile_report generates
+    (# / ## headings, **bold**, '- ' list items, plain lines) into
+    formatted HTML. All text is escaped first, so stored content can
+    never inject markup."""
+    lines = (md_text or "").replace("\r\n", "\n").split("\n")
+    out: list[str] = []
+    in_list = False
+
+    def inline(s: str) -> str:
+        s = html.escape(s)
+        return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+
+    def close_list() -> None:
+        nonlocal in_list
+        if in_list:
+            out.append("</ul>")
+            in_list = False
+
+    for raw in lines:
+        line = raw.strip()
+        if not line:
+            close_list()
+            continue
+        if line.startswith("## "):
+            close_list()
+            out.append(f"<h2>{inline(line[3:].strip())}</h2>")
+        elif line.startswith("# "):
+            close_list()
+            out.append(f"<h1>{inline(line[2:].strip())}</h1>")
+        elif line.startswith("- "):
+            if not in_list:
+                out.append("<ul>")
+                in_list = True
+            out.append(f"<li>{inline(line[2:].strip())}</li>")
+        else:
+            close_list()
+            out.append(f"<p>{inline(line)}</p>")
+    close_list()
+    return "\n".join(out)
+
+
+def render_stored_report(path) -> str | None:
+    """Return formatted HTML for a stored report file, or None if the
+    file is missing/unreadable. New-format files (real <h1>/<h2>
+    markup, written by the fixed compile_report) are served as-is.
+    Old-format files (escaped Markdown inside a <pre>, written before
+    the fix) are converted to formatted HTML on the fly — the stored
+    file itself is never rewritten, so old reports stay untouched."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except Exception:
+        return None
+    if "<h1>" in text and "<h2>" in text:
+        return text  # new format: already real HTML
+    # Old format: <pre ...>{escaped markdown, newlines as <br>}</pre>
+    m = re.search(r"<pre[^>]*>(.*?)</pre>", text, re.S)
+    md = m.group(1) if m else text
+    md = html.unescape(md.replace("<br>", "\n").replace("<br/>", "\n").replace("<br />", "\n"))
+    body = markdown_to_html(md)
+    return (f"<!doctype html><html><head><meta charset=\"utf-8\">\n"
+            f"<title>GMB Report</title>\n<style>{_REPORT_STYLE}</style></head>\n"
+            f"<body>{body}</body></html>")
 
 
 def _v(value, source=""):

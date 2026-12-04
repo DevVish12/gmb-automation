@@ -96,6 +96,9 @@ export default function Audit() {
   const slug = usePageClient()
   const [client, setClient] = useState<Client | null>(null)
   const [result, setResult] = useState<AuditResult | null>(null)
+  // Tracker me "Audit run" logged hai par stored audit result nahi —
+  // data disagreement; page khaali "No audit yet" ki jagah ye batata hai.
+  const [auditRunLogged, setAuditRunLogged] = useState('')
   const [err, setErr] = useState('')
   const [ok, setOk] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -114,6 +117,7 @@ export default function Audit() {
     setOk('')
     setResult(null)
     setClient(null)
+    setAuditRunLogged('')
     apiClient
       .getClient(slug)
       .then((c) => {
@@ -125,7 +129,14 @@ export default function Audit() {
     apiClient
       .getAudit(slug)
       .then((a) => {
-        if (reqId.current === my) setResult(a.result)
+        if (reqId.current !== my) return
+        setResult(a.result)
+        if (!a.result && a.audit_run_logged) {
+          const when = a.audit_run_logged_at ? ` (${a.audit_run_logged_at})` : ''
+          setAuditRunLogged(
+            `Tracker shows an audit was run for this client${when} — "${a.audit_run_logged_text || 'Audit run'}" — but no stored audit result was found. Re-run the audit to restore it.`,
+          )
+        }
       })
       .catch((e) => {
         if (reqId.current === my) setErr(e instanceof Error ? e.message : 'Could not load audit')
@@ -243,15 +254,27 @@ export default function Audit() {
       </div>
 
       {!result ? (
-        <EmptyState
-          title="No audit yet"
-          text="Run an audit to see the profile's health score and prioritized fixes."
-          action={
-            <button className="btn primary" onClick={() => setShowForm(true)}>
-              Run audit
-            </button>
-          }
-        />
+        <>
+          {auditRunLogged && (
+            <Alert kind="error">
+              {auditRunLogged}
+              <div style={{ marginTop: 8 }}>
+                <button className="btn primary" onClick={() => setShowForm(true)}>
+                  Run audit again
+                </button>
+              </div>
+            </Alert>
+          )}
+          <EmptyState
+            title="No audit yet"
+            text="Run an audit to see the profile's health score and prioritized fixes."
+            action={
+              <button className="btn primary" onClick={() => setShowForm(true)}>
+                Run audit
+              </button>
+            }
+          />
+        </>
       ) : (
         <>
           <div className="card">

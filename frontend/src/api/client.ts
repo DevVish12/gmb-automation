@@ -317,6 +317,11 @@ export interface AuditResult {
 export interface AuditResponse {
   ok: boolean
   result: AuditResult | null
+  /** Tracker me "Audit run" logged hai par stored result nahi (data
+      disagreement — Audit page iski jagah saaf notice dikhata hai). */
+  audit_run_logged?: boolean
+  audit_run_logged_at?: string
+  audit_run_logged_text?: string
 }
 
 export interface AuditRunResponse {

@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 
 import yaml
-from flask import (Flask, jsonify, redirect, request, send_file,
+from flask import (Flask, Response, jsonify, redirect, request,
                    send_from_directory, session, url_for)
 from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import id_token as google_id_token
@@ -649,7 +649,23 @@ def api_audit_get(slug):
         return err("Client nahi mila", 404)
     saved = tracker.kv_get(f"audit:{slug}")
     result = json.loads(saved) if saved else None
-    return jsonify({"ok": True, "result": result})
+    info: dict = {"ok": True, "result": result}
+    if not result:
+        # Tracker me "Audit run" activity hai par stored result nahi —
+        # ye disagreement hai (live check me TBM par mila: Tracker me
+        # "Audit run" dikhta tha, Audit page "No audit yet" kehta tha).
+        # Frontend ko saaf batao taaki woh khaali empty-state ki jagah
+        # sach dikhaye + dobara run karne ka rasta de. Stored result
+        # kv me hota hai (view-independent) — isliye ye dono views me
+        # ek jaisa hi hoga.
+        runs = [a for a in tracker.get_activities(slug=slug)
+                if (a.get("activity") or "").startswith("Audit run")]
+        if runs:
+            latest = runs[0]  # get_activities: updated_at DESC
+            info["audit_run_logged"] = True
+            info["audit_run_logged_at"] = latest.get("created_at") or latest.get("updated_at") or ""
+            info["audit_run_logged_text"] = latest.get("activity") or ""
+    return jsonify(info)
 
 
 @app.route("/api/audit/<slug>", methods=["POST"])
@@ -663,7 +679,13 @@ def api_audit_run(slug):
     if mode == "api" and c["connected"] and c.get("location_id"):
         try:
             from gmb.api import GBPClient, normalize_location_name
-            api = GBPClient(auth.load_credentials(slug), dry_run=True)
+            creds = auth.load_credentials(slug)
+            if not creds:
+                # Token file hai (isliye connected dikhta hai) par
+                # credentials load/refresh nahi ho rahe — dobara connect
+                # karna hoga; GBPClient(None) se cryptic error aata.
+                return err("Google credentials load nahi ho rahe — dobara Connect Google karo.")
+            api = GBPClient(creds, dry_run=True)
             # Business Information v1 locations.get needs 'locations/{id}'
             # only — never 'accounts/{a}/locations/{id}'.
             loc_name = normalize_location_name(c["location_id"])
@@ -1543,7 +1565,15 @@ def api_report_view(rid):
             continue
         for r in tracker.get_reports(cl["slug"]):
             if r["id"] == rid:
-                return send_file(r["html_path"])
+                # Purani stored reports (compile-fix se pehle ki) raw
+                # Markdown <pre> me rakhti hain — viewer unhe bhi
+                # formatted HTML bana kar deta hai; file ko rewrite
+                # nahi karta, live reports untouched rehti hain.
+                from gmb import reports as reports_mod
+                html_doc = reports_mod.render_stored_report(r["html_path"])
+                if html_doc is None:
+                    return jsonify({"ok": False, "error": "Report file nahi mili"}), 404
+                return Response(html_doc, mimetype="text/html")
     return jsonify({"ok": False, "error": "Report nahi mili"}), 404
 
 

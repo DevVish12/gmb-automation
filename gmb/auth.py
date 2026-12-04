@@ -5,6 +5,8 @@ refresh token tokens/<slug>.json me save hoga (gitignored).
 Secrets kabhi code/config/chat me nahi aane chahiye.
 """
 import json
+import os
+import threading
 from pathlib import Path
 
 from google.auth.transport.requests import Request
@@ -46,7 +48,36 @@ def save_credentials(slug: str, creds: Credentials) -> None:
         "client_secret": creds.client_secret,
         "scopes": list(creds.scopes or SCOPES),
     }
-    token_path(slug).write_text(json.dumps(data), encoding="utf-8")
+    # Atomic write: temp file + replace, taaki concurrent reader ko
+    # kabhi aadhi likhi file na mile (aadha JSON parse fail hota tha
+    # aur us ek request ke liye client "Not connected" dikhta tha,
+    # jabki Dashboard use connected dikhata tha).
+    tmp = token_path(slug).with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    os.replace(tmp, token_path(slug))
+
+
+# Refresh + save ek hi waqt par ek hi thread kare — scheduler ke
+# background threads aur web requests ek saath token refresh karte
+# the, jisse torn write / interleaved save hota tha.
+_refresh_lock = threading.Lock()
+
+
+def has_token(slug: str) -> bool:
+    """Token file maujood + parse ho rahi hai ya nahi — bina network
+    refresh ke. Yehi 'connected' badge ka single source of truth hai:
+    Dashboard, Audit, Tracker, Go Live, status — sab isi se decide
+    karte hain, isliye state kabhi flicker nahi karti. Token ki
+    validity API call ke waqt load_credentials() check karta hai
+    (wahan fail ho to route apna 'reconnect karo' error deta hai)."""
+    p = token_path(slug)
+    if not p.exists():
+        return False
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    return isinstance(data, dict) and bool(data.get("token") or data.get("refresh_token"))
 
 
 def load_credentials(slug: str) -> Credentials | None:
@@ -54,21 +85,25 @@ def load_credentials(slug: str) -> Credentials | None:
     p = token_path(slug)
     if not p.exists():
         return None
-    try:
-        creds = Credentials.from_authorized_user_file(str(p), SCOPES)
-    except Exception:
-        return None
-    if creds and creds.expired and creds.refresh_token:
+    with _refresh_lock:
         try:
-            creds.refresh(Request())
-            save_credentials(slug, creds)
+            creds = Credentials.from_authorized_user_file(str(p), SCOPES)
         except Exception:
             return None
-    return creds if (creds and creds.valid) else None
+        if creds and creds.expired and creds.refresh_token:
+            try:
+                creds.refresh(Request())
+                save_credentials(slug, creds)
+            except Exception:
+                return None
+        return creds if (creds and creds.valid) else None
 
 
 def is_connected(slug: str) -> bool:
-    return load_credentials(slug) is not None
+    # Deterministic: token file hai = connected. Pehle ye har call par
+    # network refresh karta tha — refresh fail hote hi ek page
+    # "connected" aur dusra "Not connected" dikhata tha.
+    return has_token(slug)
 
 
 def disconnect(slug: str) -> None:

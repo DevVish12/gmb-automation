@@ -170,7 +170,7 @@ export default function Tracker() {
       {summary && (
         <div className="card">
           <h3>
-            Client summary — 12 tracked items{' '}
+            Client summary — {summary.labels.length} metrics{' '}
             <span className="sub">PDF Section 8 · all numbers from real work, nothing guessed</span>
           </h3>
           <div className="grid cols-4">
@@ -297,6 +297,13 @@ export default function Tracker() {
       </div>
 
       <div className="card">
+        <h3>
+          Activity log{' '}
+          <span className="sub">
+            {acts.length} {acts.length === 1 ? 'row' : 'rows'}
+            {fClient ? ` · ${clients.find((c) => c.slug === fClient)?.business_name || fClient}` : ' · all clients'}
+          </span>
+        </h3>
         <div className="form-grid">
           <div className="field">
             <label>Client</label>
