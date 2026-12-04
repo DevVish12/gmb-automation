@@ -25,6 +25,7 @@ export default function Reviews() {
   const [revs, setRevs] = useState<ReviewItem[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [lastCheck, setLastCheck] = useState('')
+  const [replyPriority, setReplyPriority] = useState<string[]>([])
   const [err, setErr] = useState('')
   const [ok, setOk] = useState('')
   const [drafts, setDrafts] = useState<Record<string, string>>({})
@@ -42,6 +43,11 @@ export default function Reviews() {
       .then((r) => {
         setRevs(r.reviews)
         setLastCheck(r.last_check || '')
+        setReplyPriority(
+          r.reply_priority?.length
+            ? r.reply_priority
+            : ['Customer experience', 'Relevance', 'Professional response', 'Natural local context'],
+        )
         const d: Record<string, string> = {}
         r.reviews.forEach((x) => {
           d[x.review_name] = x.reply_text || ''
@@ -153,6 +159,11 @@ export default function Reviews() {
           {revs.length} pending · {awaiting} awaiting reply
           {flagged > 0 && ` · ${flagged} need human review`}
         </span>
+        {replyPriority.length > 0 && (
+          <div className="muted" style={{ marginTop: 6, fontSize: 12.5 }}>
+            Reply priority (PDF §2.5): {replyPriority.join(' → ')}
+          </div>
+        )}
       </div>
 
       {revs.length === 0 ? (

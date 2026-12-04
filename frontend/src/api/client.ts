@@ -290,6 +290,8 @@ export interface ReviewsResponse {
   ok: boolean
   reviews: ReviewItem[]
   last_check?: string | null
+  /** PDF §2.5 — reply draft ki priority order (backend se, single source). */
+  reply_priority?: string[]
 }
 
 /** One audit finding: current status → issue → recommended action. */

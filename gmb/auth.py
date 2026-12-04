@@ -6,6 +6,7 @@ Secrets kabhi code/config/chat me nahi aane chahiye.
 """
 import json
 import os
+import tempfile
 import threading
 from pathlib import Path
 
@@ -48,19 +49,33 @@ def save_credentials(slug: str, creds: Credentials) -> None:
         "client_secret": creds.client_secret,
         "scopes": list(creds.scopes or SCOPES),
     }
-    # Atomic write: temp file + replace, taaki concurrent reader ko
-    # kabhi aadhi likhi file na mile (aadha JSON parse fail hota tha
-    # aur us ek request ke liye client "Not connected" dikhta tha,
-    # jabki Dashboard use connected dikhata tha).
-    tmp = token_path(slug).with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data), encoding="utf-8")
-    os.replace(tmp, token_path(slug))
+    # Atomic write: unique temp file + replace, taaki concurrent reader ko
+    # kabhi aadhi likhi file na mile. Pehle sab writers ek hi ".json.tmp"
+    # file share karte the AUR OAuth callback lock ke bahar likhta tha —
+    # callback + scheduler refresh ek saath likhte to torn JSON banta tha,
+    # has_token() False ho jata tha ("Not connected") jabki Dashboard
+    # (purana cached context) connected dikhata tha. RLock hai taaki
+    # load_credentials() ke andar se bhi save kar sake (refresh path).
+    with _refresh_lock:
+        fd, tmp_name = tempfile.mkstemp(dir=str(TOKENS_DIR), prefix=f".{slug}.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(data))
+            os.replace(tmp_name, token_path(slug))
+        except Exception:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
 
 
 # Refresh + save ek hi waqt par ek hi thread kare — scheduler ke
 # background threads aur web requests ek saath token refresh karte
 # the, jisse torn write / interleaved save hota tha.
-_refresh_lock = threading.Lock()
+# RLock (Lock nahi): save_credentials() bhi yehi lock leta hai, aur
+# load_credentials() lock pakad kar save call karta hai.
+_refresh_lock = threading.RLock()
 
 
 def has_token(slug: str) -> bool:

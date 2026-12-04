@@ -1109,7 +1109,9 @@ def api_reviews_get(slug):
         return err("Client nahi mila", 404)
     revs = tracker.get_reviews(slug)
     last = tracker.kv_get(f"last_review_check:{slug}")
-    return jsonify({"ok": True, "reviews": revs, "last_check": last})
+    return jsonify({"ok": True, "reviews": revs, "last_check": last,
+                    "reply_priority": [reviews_mod.REPLY_PRIORITY_LABELS[s]
+                                      for s in reviews_mod.REPLY_PRIORITY]})
 
 
 @app.route("/api/reviews/<slug>/check", methods=["POST"])
@@ -2027,7 +2029,17 @@ def spa(path):
         return send_from_directory(str(DIST), path)
     idx = DIST / "index.html"
     if idx.exists():
-        return send_from_directory(str(DIST), "index.html")
+        # index.html kabhi cache nahi hona chahiye — isme naye bundle ka
+        # hashed naam hota hai. Flask ka default send_from_directory
+        # index.html ko 12 ghante tak cache karwata hai, to deploy ke
+        # baad bhi browser purana bundle load karta rehta hai aur naya
+        # fix "live nahi dikhta". Hashed assets (index-*.js) apne naam
+        # ki wajah se khud hi fresh hote hain, unhe chhedo mat.
+        resp = send_from_directory(str(DIST), "index.html", max_age=0)
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        resp.headers["Pragma"] = "no-cache"
+        resp.headers["Expires"] = "0"
+        return resp
     return jsonify({"ok": False, "error": "frontend not built yet — run: cd frontend && npm install && npm run build"}), 503
 
 

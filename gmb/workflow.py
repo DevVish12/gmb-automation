@@ -274,7 +274,18 @@ def pipeline_status(tracker, slug, dry_run=False):
         except Exception:
             add("audit", "AI-Based GMB Audit", "done", "Audit run ho chuka hai.")
     else:
-        add("audit", "AI-Based GMB Audit", "not-started", "Audit abhi run nahi hua.")
+        # Stored result nahi hai, par Tracker me "Audit run" logged hai —
+        # Audit page ki tarah yahan bhi wahi disagreement dikhao. Sirf kv
+        # dekhte to Pipeline "not-started" kehta jabki Tracker run
+        # dikhata hai (live TBM par mila tha).
+        runs = [a for a in tracker.get_activities(slug=slug)
+                if (a.get("activity") or "").startswith("Audit run")]
+        if runs:
+            add("audit", "AI-Based GMB Audit", "done",
+                f"{runs[0].get('activity', 'Audit run')} — stored result "
+                f"missing hai, dobara run karo to restore ho jayega.")
+        else:
+            add("audit", "AI-Based GMB Audit", "not-started", "Audit abhi run nahi hua.")
 
     kws = tracker.get_keywords(slug)
     add("keywords", "Keyword Research", "done" if kws else "not-started",
