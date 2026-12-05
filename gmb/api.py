@@ -42,6 +42,38 @@ class ApiNotApproved(Exception):
     """Quota 0 / 403 — Basic API Access abhi approve nahi hua."""
 
 
+class GoogleApiError(Exception):
+    """Short, user-safe Google API failure — kabhi raw HttpError repr/JSON nahi.
+
+    googleapiclient ka HttpError repr poora request URL + JSON error body
+    (quota details, project number) leke aata hai — UI/status me woh dump
+    dikhana nahi hai (2026-12-05: Audit page par 429 ka poora dump dikha tha).
+    Full dump sirf server logs me jata hai (_check_http_error dekho)."""
+
+
+def google_error_message(e: BaseException) -> str:
+    """Kisi bhi Google API exception ko UI/status me dikhane layak chhota
+    saaf Hinglish message me badlo. Kabhi URL, request JSON ya quota blob
+    nahi — woh sirf logs me rehta hai."""
+    if isinstance(e, ApiNotApproved):
+        return str(e)  # pehle se saaf message hai
+    if isinstance(e, GoogleApiError):
+        return str(e)
+    if isinstance(e, HttpError):
+        status = getattr(e.resp, "status", None)
+        if status == 429:
+            return ("Google quota 0 hai (429) — Basic Access approval ke baad "
+                    "try karo.")
+        if status in (401, 403):
+            return ("Google ne access nahi diya (401/403) — OAuth permission ya "
+                    "Basic Access approve nahi hua.")
+        if status:
+            return (f"Google API error ({status}) — dobara try karo, ya manual "
+                    "entry use karo.")
+        return "Google API error — dobara try karo, ya manual entry use karo."
+    return "Kuch galat ho gaya — dobara try karo, ya manual entry use karo."
+
+
 class GBPClient:
     def __init__(self, creds, dry_run: bool = True):
         self.creds = creds
@@ -84,13 +116,16 @@ class GBPClient:
             return {"dry_run": True, "action": action}
 
     def _check_http_error(self, e: HttpError):
+        """HttpError ko short user-safe exception me badlo. Full dump (URL +
+        JSON body) sirf server log me jata hai — UI/status me kabhi nahi."""
         status = getattr(e.resp, "status", None)
+        log.warning("Google API HttpError %s: %s", status, e)
         if status in (401, 403):
             raise ApiNotApproved(
                 "Google ne 403/401 diya — ya to OAuth scope/permission issue hai, "
                 "ya Basic API Access abhi approve nahi hua (quota 0). README ka Step 2 dekho."
             )
-        raise e
+        raise GoogleApiError(google_error_message(e))
 
     # ================= ACCOUNTS / LOCATIONS (v1) =================
     def list_accounts(self):

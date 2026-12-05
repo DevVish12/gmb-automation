@@ -85,7 +85,7 @@ def run_bg(fn, *args, **kwargs):
         try:
             fn(*args, **kwargs)
         except Exception as e:
-            state["error"] = str(e)
+            state["error"] = _google_err(e)
             log.error("bg task fail: %s", e)
         finally:
             state["task"] = None
@@ -98,6 +98,14 @@ def jdata():
 
 def err(msg, code=400):
     return jsonify({"ok": False, "error": msg}), code
+
+
+def _google_err(e: Exception) -> str:
+    """Google API fail hone par UI/status ko dikhane layak chhota saaf
+    message do — raw HttpError repr / JSON blob kabhi bahar nahi jata
+    (woh sirf server logs me rehta hai, gmb/api.py dekho)."""
+    from gmb.api import google_error_message
+    return google_error_message(e)
 
 
 # ================= OPERATOR AUTH (SaaS) =================
@@ -497,7 +505,7 @@ def auth_google_callback():
         return redirect("/")
     except Exception as e:
         log.error("google login fail: %s", e)
-        return _fail(f"Google sign-in fail: {e}")
+        return _fail(_google_err(e))
 
 
 # ================= SUPER ADMIN =================
@@ -597,7 +605,7 @@ def oauth_callback():
             if not already:
                 tracker.log_activity(slug, "Google OAuth connected", area="Onboarding", status="Verified")
         except Exception as e:
-            msg = f"OAuth fail: {e}"
+            msg = _google_err(e)
             log.error("oauth fail %s: %s", slug, e)
     html = f"""<!doctype html><html><head><title>GMB OAuth</title></head>
 <body style="font-family:sans-serif;padding:40px"><h2>{msg}</h2>
@@ -725,8 +733,15 @@ def api_audit_run(slug):
                     pass
             profile["source"] = "Google API (live)"
         except Exception as e:
-            state["error"] = f"API audit fail: {e}"
-            return err(f"API audit fail: {e}")
+            # Raw HttpError dump kabhi UI par nahi — saaf Hinglish notice do.
+            # Stored manual audit neeche waisa ka waisa dikhta rehta hai (is
+            # route ne kv overwrite nahi kiya), isliye notice me woh bhi likho.
+            log.warning("API audit fail %s: %s", slug, e)
+            msg = f"Live data nahi mila — {_google_err(e)}"
+            if tracker.kv_get(f"audit:{slug}"):
+                msg += " Neeche manual audit dikhaya ja raha hai."
+            state["error"] = msg
+            return err(msg)
     else:
         for f in AUDIT_FIELDS:
             v = d.get(f, "")
@@ -1090,7 +1105,8 @@ def try_publish_post(pid: int, slug: str) -> tuple[bool, str]:
         return True, "Published!"
     except Exception as e:
         tracker.update_post(pid, status="failed")
-        return False, f"Publish fail: {e}"
+        log.warning("publish fail %s: %s", pid, e)
+        return False, f"Publish fail: {_google_err(e)}"
 
 
 @app.route("/api/queue/<slug>/<int:pid>/publish", methods=["POST"])
@@ -1138,7 +1154,8 @@ def api_reviews_check(slug):
                 tracker.log_activity(slug, f"Naya review ({d.get('stars')}*): reply draft ready",
                                      area="Reviews", status="Ready for QA")
     except Exception as e:
-        state["error"] = f"Review check fail: {e}"
+        log.warning("review check fail %s: %s", slug, e)
+        state["error"] = f"Review check fail: {_google_err(e)}"
     return jsonify({"ok": True, "message": "Check started"})
 
 
@@ -1186,7 +1203,8 @@ def api_review_send(slug):
                              status="Published")
         return jsonify({"ok": True, "message": "Reply sent"})
     except Exception as e:
-        return jsonify({"ok": False, "message": f"Reply fail: {e}"})
+        log.warning("reply fail %s: %s", rname, e)
+        return jsonify({"ok": False, "message": f"Reply fail: {_google_err(e)}"})
 
 
 # ================= MEDIA =================
@@ -1245,7 +1263,8 @@ def api_media_publish(slug, mid):
                              status="Published")
         return jsonify({"ok": True, "message": "Uploaded"})
     except Exception as e:
-        return jsonify({"ok": False, "message": f"Upload fail: {e}"})
+        log.warning("media upload fail %s: %s", mid, e)
+        return jsonify({"ok": False, "message": f"Upload fail: {_google_err(e)}"})
 
 
 # ================= COMPETITORS =================
@@ -1507,8 +1526,10 @@ def api_reports_compile(slug):
             }
             sources = {k: "API" for k in perf}
         except Exception as e:
-            state["error"] = f"Performance API fail: {e}"
-            return err(f"Performance API fail: {e}")
+            log.warning("performance API fail %s: %s", slug, e)
+            msg = f"Performance API fail: {_google_err(e)}"
+            state["error"] = msg
+            return err(msg)
     # manual fields (API values ko override nahi karte — khaali ho to bharo)
     perf_in = d.get("perf") or {}
     for k in PERF_KEYS:
@@ -1845,7 +1866,8 @@ def api_opt_apply(slug, oid):
             area="Optimization", status="Published")
         return jsonify({"ok": True, "message": "Google par apply ho gaya."})
     except Exception as e:
-        return jsonify({"ok": False, "message": f"Apply fail: {e}"})
+        log.warning("apply fail %s: %s", oid, e)
+        return jsonify({"ok": False, "message": f"Apply fail: {_google_err(e)}"})
 
 
 @app.route("/api/creatives/<slug>", methods=["GET"])

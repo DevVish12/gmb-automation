@@ -176,7 +176,10 @@ export default function Audit() {
       setShowForm(false)
       setOk('Audit complete — data pulled live from Google.')
     } catch (e) {
+      // Live pull fail ho to modal band karo — error notice + stored manual
+      // audit neeche turant dikhe, modal ke peeche chhupa na rahe.
       setErr(e instanceof Error ? e.message : 'Audit failed')
+      setShowForm(false)
     }
     setRunning(false)
   }
